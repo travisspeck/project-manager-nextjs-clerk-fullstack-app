@@ -98,13 +98,13 @@ function DroppableColumn({
                         <DialogTrigger
                             className="w-full"
                         >
-                            <div
-                                // variant="ghost" 
+                            <Button
+                                variant="ghost" 
                                 className="w-full mt-3 text-gray-500 hover:text-gray-700"
                                 >
                                 <Plus />
                                 Add Task
-                            </div>
+                            </Button>
                         </DialogTrigger>
                         <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
                             <DialogHeader>
@@ -706,10 +706,10 @@ export default function BoardPage() {
                     {/* Add task dialog */}
                     <Dialog>
                         <DialogTrigger>
-                            <div className="w-full sm:w-auto">
+                            <Button className="w-full sm:w-auto">
                                 <Plus />
                                 Add Task
-                            </div>
+                            </Button>
                         </DialogTrigger>
                         <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
                             <DialogHeader>
