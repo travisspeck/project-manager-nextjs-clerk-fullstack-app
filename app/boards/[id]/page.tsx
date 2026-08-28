@@ -27,12 +27,17 @@ import { Calendar, MoreHorizontal, Plus, Pointer, User } from "lucide-react";
 import { useParams } from "next/navigation";
 import React, { useState } from "react";
 import {
+    closestCenter,
+  closestCorners,
+  CollisionDetection,
   DndContext,
   DragEndEvent,
   DragOverEvent,
   DragOverlay,
   DragStartEvent,
+  getFirstCollision,
   PointerSensor,
+  pointerWithin,
   rectIntersection,
   useDroppable,
   useSensor,
@@ -44,8 +49,9 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { getIntersectionRatio } from "@dnd-kit/core/dist/utilities/algorithms/rectIntersection";
 
-function DroppableColumn({
+export function DroppableColumn({
     column,
     children,
     onCreateTask,
@@ -56,15 +62,15 @@ function DroppableColumn({
     onCreateTask: (taskData: any) => Promise<void>;
     onEditColumn: (column: ColumnWithTasks) => void;
 }) {
-    const { setNodeRef, isOver } = useDroppable({ id: column.id });
+    const { setNodeRef, isOver } = useDroppable({ id: `column-${column.id}`  });
     return (
         <div
             ref={setNodeRef}
-            className={`w-full lg:flex-shrink-0 lg:w-80 ${isOver ? "bg-blue-50 rounded-lg" : ""
+            className={`w-full lg:flex-shrink-0 lg:w-80 flex flex-col min-h-[600px]-test transition-colors p-1 ${isOver ? "bg-blue-50 rounded-lg" : ""
                 }`}
         >
             <div
-                className={`bg-white rounded-lg shadow-sm border ${isOver ? "ring-2 ring-blue-300" : ""
+                className={`bg-white rounded-lg shadow-sm border flex flex-col flex-grow-test h-full-test ${isOver ? "ring-2 ring-blue-300" : ""
                     }`}
             >
                 {/* Column Header */}
@@ -90,7 +96,7 @@ function DroppableColumn({
                 </div>
 
                 {/* Column Content */}
-                <div className="p-2">
+                <div className="flex-grow p-2 flex flex-col">
                     {children}
 
                     {/* Add task dialog */}
@@ -98,13 +104,13 @@ function DroppableColumn({
                         <DialogTrigger
                             className="w-full"
                         >
-                            <Button
-                                variant="ghost" 
-                                className="w-full mt-3 text-gray-500 hover:text-gray-700"
+                            <div
+                                // variant="ghost" 
+                                className="button-trigger w-full mt-3 text-gray-500 hover:text-gray-700"
                                 >
                                 <Plus />
                                 Add Task
-                            </Button>
+                            </div>
                         </DialogTrigger>
                         <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
                             <DialogHeader>
@@ -312,6 +318,8 @@ export default function BoardPage() {
     const [isCreatingColumn, setIsCreatingColumn] = useState(false);
     const [isEditingColumn, setIsEditingColumn] = useState(false);
 
+    const [isAddingTask, setIsAddingTask] = useState(false);
+
     const [newColumnTitle, setNewColumnTitle] = useState("");
     const [editingColumnTitle, setEditingColumnTitle] = useState("");
     const [editingColumn, setEditingColumn] = useState<ColumnWithTasks | null>(null);
@@ -398,6 +406,8 @@ export default function BoardPage() {
                 '[data-state="open"'
             ) as HTMLElement;
             if (trigger) trigger.click();
+
+            setIsAddingTask(false);
         }
     }
 
@@ -411,85 +421,293 @@ export default function BoardPage() {
             }
     }
 
-    function handleDragOver(event: DragOverEvent) {
-        const {active, over} = event;
-        if (!over) return
+    // function handleDragOver(event: DragOverEvent) {
+    //     const {active, over} = event;
+    //     if (!over) return
 
-        const activeId = active.id as string;
-        const overId = over.id as string;
+    //     const activeId = active.id as string;
+    //     const overId = over.id as string;
 
-        const sourceColumn = columns.find((col) => 
-            col.tasks.some((task) => task.id === activeId)
-        );
+    //     const sourceColumn = columns.find((col) => 
+    //         col.tasks.some((task) => task.id === activeId)
+    //     );
 
-        const targetColumn = columns.find((col) => 
-            col.tasks.some((task) => task.id === overId)
-        );
+    //     const targetColumn = columns.find((col) => 
+    //         col.tasks.some((task) => task.id === overId)
+    //     );
 
-        if (!sourceColumn || !targetColumn) return;
+    //     if (!sourceColumn || !targetColumn) return;
 
-        if (sourceColumn.id === targetColumn.id) {
-            const activeIndex = sourceColumn.tasks.findIndex(
-                (task) => task.id === activeId
-            );
-            const overIndex = targetColumn.tasks.findIndex(
-                (task) => task.id === overId
-            );
+    //     if (sourceColumn.id === targetColumn.id) {
+    //         const activeIndex = sourceColumn.tasks.findIndex(
+    //             (task) => task.id === activeId
+    //         );
+    //         const overIndex = targetColumn.tasks.findIndex(
+    //             (task) => task.id === overId
+    //         );
 
-            if (activeIndex !== overIndex) {
-                setColumns((prev: ColumnWithTasks[]) => {
-                    const newColumns = [...prev];
-                    const column = newColumns.find((col) => col.id === sourceColumn.id);
-                    if (column) {
-                        const tasks = [...column.tasks];
-                        const [removed] = tasks.splice(activeIndex, 1);
-                        tasks.splice(overIndex, 0, removed);
-                        column.tasks = tasks;
-                    }
-                    return newColumns;
-                });
-            }
-        }
-    }
+    //         if (activeIndex !== overIndex) {
+    //             setColumns((prev: ColumnWithTasks[]) => {
+    //                 const newColumns = [...prev];
+    //                 const column = newColumns.find((col) => col.id === sourceColumn.id);
+    //                 if (column) {
+    //                     const tasks = [...column.tasks];
+    //                     const [removed] = tasks.splice(activeIndex, 1);
+    //                     tasks.splice(overIndex, 0, removed);
+    //                     column.tasks = tasks;
+    //                 }
+    //                 return newColumns;
+    //             });
+    //         }
+    //     }
+    // }
 
-    async function handleDragEnd(event: DragEndEvent) {
-       const {active, over} = event;
-        if (!over) return
+    // async function handleDragEnd(event: DragEndEvent) {
+    //    const {active, over} = event;
+    //     if (!over) return
 
-        const taskId = active.id as string;
-        const overId = over.id as string;
+    //     const taskId = active.id as string;
+    //     const overId = over.id as string;
 
-        const targetColumn = columns.find((col) => col.id === overId);
-        if (targetColumn) {
-            const sourceColumn = columns.find((col) =>
-                col.tasks.some((task) => task.id === taskId)
-            );
-            if (sourceColumn && sourceColumn.id !== targetColumn.id) {
-                await moveTask(taskId, targetColumn.id, targetColumn.tasks.length);
-            }
-        } else {
-            // Check to see if we're dropping on another task
-            const sourceColumn = columns.find((col) =>
-                col.tasks.some((task) => task.id === taskId)
-            );
-            const targetColumn = columns.find((col) =>
-                col.tasks.some((task) => task.id === overId)
-            );
+    //     const targetColumn = columns.find((col) => col.id === overId);
+    //     if (targetColumn) {
+    //         const sourceColumn = columns.find((col) =>
+    //             col.tasks.some((task) => task.id === taskId)
+    //         );
+    //         if (sourceColumn && sourceColumn.id !== targetColumn.id) {
+    //             await moveTask(taskId, targetColumn.id, targetColumn.tasks.length);
+    //         }
+    //     } else {
+    //         // Check to see if we're dropping on another task
+    //         const sourceColumn = columns.find((col) =>
+    //             col.tasks.some((task) => task.id === taskId)
+    //         );
+    //         const targetColumn = columns.find((col) =>
+    //             col.tasks.some((task) => task.id === overId)
+    //         );
 
-            if (sourceColumn && targetColumn) {
-                const oldIndex = sourceColumn.tasks.findIndex(
-                    (task) => task.id === taskId
-                );
-                const newIndex = targetColumn.tasks.findIndex(
-                    (task) => task.id === overId
-                );
+    //         if (sourceColumn && targetColumn) {
+    //             const oldIndex = sourceColumn.tasks.findIndex(
+    //                 (task) => task.id === taskId
+    //             );
+    //             const newIndex = targetColumn.tasks.findIndex(
+    //                 (task) => task.id === overId
+    //             );
                 
-                if (oldIndex !== newIndex) {
-                    await moveTask(taskId,targetColumn.id, newIndex);
+    //             if (oldIndex !== newIndex) {
+    //                 await moveTask(taskId,targetColumn.id, newIndex);
+    //             }
+    //         }
+    //     }
+    // }
+
+
+
+// function handleDragOver(event: DragOverEvent) {
+//     const { active, over } = event;
+//     if (!over) return;
+
+//     const activeId = active.id as string;
+//     const overId = over.id as string;
+
+//     if (activeId === overId) return;
+
+//     // 1. Find source column by looking for the dragging task
+//     const sourceColumn = columns.find((col) =>
+//         col.tasks.some((task) => task.id === activeId)
+//     );
+
+//     // 2. Find target column
+//     // First, check if overId matches a column container directly
+//     let targetColumn = columns.find((col) => col.id === overId);
+//     let isOverColumnContainer = !!targetColumn;
+
+//     // If it's not a column ID, find the column that owns the hovered task
+//     if (!targetColumn) {
+//         targetColumn = columns.find((col) =>
+//             col.tasks.some((task) => task.id === overId)
+//         );
+//     }
+
+//     if (!sourceColumn || !targetColumn) return;
+
+//     // SCENARIO A: Moving within the same column
+//     if (sourceColumn.id === targetColumn.id) {
+//         // If we are hovering directly over the column container itself, ignore re-sorting steps
+//         if (isOverColumnContainer) return;
+
+//         const activeIndex = sourceColumn.tasks.findIndex((t) => t.id === activeId);
+//         const overIndex = targetColumn.tasks.findIndex((t) => t.id === overId);
+
+//         if (activeIndex !== overIndex && overIndex !== -1) {
+//             setColumns((prev) => prev.map((col) => {
+//                 if (col.id === sourceColumn.id) {
+//                     const nextTasks = [...col.tasks];
+//                     const [movedTask] = nextTasks.splice(activeIndex, 1);
+//                     nextTasks.splice(overIndex, 0, movedTask);
+//                     return { ...col, tasks: nextTasks };
+//                 }
+//                 return col;
+//             }));
+//         }
+//     } 
+//     // SCENARIO B: Moving between different columns
+//     else {
+//         setColumns((prev) => {
+//             const sourceCol = prev.find((c) => c.id === sourceColumn.id);
+//             const targetCol = prev.find((c) => c.id === targetColumn.id);
+            
+//             if (!sourceCol || !targetCol) return prev;
+
+//             const activeIndex = sourceCol.tasks.findIndex((t) => t.id === activeId);
+//             const taskToMove = sourceCol.tasks[activeIndex];
+
+//             if (!taskToMove) return prev;
+
+//             // Determine drop index inside the new column
+//             // If hovering over the column layout container, push it to the bottom
+//             const overIndex = targetCol.tasks.findIndex((t) => t.id === overId);
+//             const newIndex = overIndex >= 0 ? overIndex : targetCol.tasks.length;
+
+//             return prev.map((col) => {
+//                 if (col.id === sourceCol.id) {
+//                     return { ...col, tasks: col.tasks.filter((t) => t.id !== activeId) };
+//                 }
+//                 if (col.id === targetCol.id) {
+//                     // Prevent duplicate injections if already mid-render
+//                     if (col.tasks.some((t) => t.id === activeId)) return col;
+
+//                     const nextTasks = [...col.tasks];
+//                     nextTasks.splice(newIndex, 0, taskToMove);
+//                     return { ...col, tasks: nextTasks };
+//                 }
+//                 return col;
+//             });
+//         });
+//     }
+// }
+
+function handleDragOver(event: DragOverEvent) {
+    const { active, over } = event;
+    if (!over) return;
+
+    // FIX: Force convert the IDs to standard strings safely
+    const activeId = String(active.id);
+    const overId = String(over.id);
+
+    // Now .startsWith() will work flawlessly without breaking
+    const isOverAColumn = overId.startsWith("column-");
+    const cleanOverId = isOverAColumn ? overId.replace("column-", "") : overId;
+
+    // 1. Find source column by checking tasks
+    // Note: Cast col.id and task.id to String to ensure strict matching works
+    const sourceColumn = columns.find((col) =>
+        col.tasks.some((task) => String(task.id) === activeId)
+    );
+
+    // 2. Find target column
+    let targetColumn = columns.find((col) =>
+        isOverAColumn 
+            ? String(col.id) === cleanOverId 
+            : col.tasks.some((task) => String(task.id) === cleanOverId)
+    );
+
+    if (!sourceColumn || !targetColumn) return;
+
+    // Moving between different columns
+    if (sourceColumn.id !== targetColumn.id) {
+        setColumns((prev) => {
+            const sourceCol = prev.find((c) => c.id === sourceColumn.id);
+            const targetCol = prev.find((c) => c.id === targetColumn.id);
+            
+            if (!sourceCol || !targetCol) return prev;
+
+            const activeIndex = sourceCol.tasks.findIndex((t) => String(t.id) === activeId);
+            const taskToMove = sourceCol.tasks[activeIndex];
+
+            if (!taskToMove) return prev;
+
+            const overIndex = targetCol.tasks.findIndex((t) => String(t.id) === cleanOverId);
+            const newIndex = overIndex >= 0 ? overIndex : targetCol.tasks.length;
+
+            return prev.map((col) => {
+                if (col.id === sourceCol.id) {
+                    return { ...col, tasks: col.tasks.filter((t) => String(t.id) !== activeId) };
                 }
-            }
-        }
+                if (col.id === targetCol.id) {
+                    if (col.tasks.some((t) => String(t.id) === activeId)) return col;
+                    const nextTasks = [...col.tasks];
+                    nextTasks.splice(newIndex, 0, taskToMove);
+                    return { ...col, tasks: nextTasks };
+                }
+                return col;
+            });
+        });
     }
+}
+
+async function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over) return;
+
+    // 1. Force convert everything to explicit strings to avoid runtime type crashes
+    const taskId = String(active.id);
+    const overId = String(over.id);
+
+    // 2. Safely strip the "column-" prefix if the user dropped onto the empty lane wrapper
+    const isOverAColumn = overId.startsWith("column-");
+    const cleanOverId = isOverAColumn ? overId.replace("column-", "") : overId;
+
+    // 3. Find the final destination column using both the task check and the column ID check
+    const currentColumn = columns.find((col) =>
+        isOverAColumn 
+            ? String(col.id) === cleanOverId 
+            : col.tasks.some((task) => String(task.id) === taskId)
+    );
+
+    if (!currentColumn) return;
+
+    // 4. Calculate the numerical sorting order index inside the list array
+    let finalIndex = currentColumn.tasks.findIndex((task) => String(task.id) === taskId);
+
+    // If finalIndex is -1 (meaning it was dropped on a completely empty column layout), 
+    // it belongs at position 0
+    if (finalIndex === -1) {
+        finalIndex = 0;
+    }
+
+    try {
+        // 5. Safely persist the correct position back into your database
+        await moveTask(taskId, currentColumn.id, finalIndex);
+    } catch (error) {
+        console.error("Failed to persist task position:", error);
+    }
+}
+
+//     async function handleDragEnd(event: DragEndEvent) {
+//     const { active, over } = event;
+//     if (!over) return;
+
+//     const taskId = active.id as string;
+//     const overId = over.id as string;
+
+//     // Find final column & final index from the already modified state (via handleDragOver)
+//     const currentColumn = columns.find((col) =>
+//         col.tasks.some((task) => task.id === taskId)
+//     );
+
+//     if (!currentColumn) return;
+
+//     const finalIndex = currentColumn.tasks.findIndex((task) => task.id === taskId);
+
+//     try {
+//         // Trigger your database update with the finalized calculations
+//         await moveTask(taskId, currentColumn.id, finalIndex);
+//     } catch (error) {
+//         console.error("Failed to persist task position:", error);
+//         // Optional: Revert your state here if your DB request fails
+//     }
+// }
 
     async function handleCreateColumn(e: React.FormEvent) {
         e.preventDefault();
@@ -544,6 +762,20 @@ export default function BoardPage() {
             return true;
         }),
     }));
+
+      // Custom collision strategy designed for Kanban boards with empty columns
+  const customCollisionDetection: CollisionDetection = (args) => {
+    // 1. First, check if the pointer is directly inside an existing task card
+    const pointerCollisions = pointerWithin(args);
+    if (pointerCollisions.length > 0) return pointerCollisions;
+
+    // 2. If no direct pointer hit, fallback to geometric bounding-box intersection
+    const rectCollisions = rectIntersection(args);
+    if (rectCollisions.length > 0) return rectCollisions;
+
+    // 3. Last resort fallback: find the absolute closest layout corner bounding-box
+    return getFirstCollision(rectCollisions, "id") ? rectCollisions : [];
+  };
     
     return (
         <>
@@ -704,12 +936,15 @@ export default function BoardPage() {
                     </div>
 
                     {/* Add task dialog */}
-                    <Dialog>
+                    <Dialog open={isAddingTask} onOpenChange={setIsAddingTask}>
                         <DialogTrigger>
-                            <Button className="w-full sm:w-auto">
+                            <div 
+                                className="w-full sm:w-auto"
+                                onClick={() => setIsAddingTask(true)}
+                            >
                                 <Plus />
                                 Add Task
-                            </Button>
+                            </div>
                         </DialogTrigger>
                         <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
                             <DialogHeader>
@@ -774,7 +1009,8 @@ export default function BoardPage() {
 
                 <DndContext 
                     sensors={sensors}
-                    collisionDetection={rectIntersection}
+                    // collisionDetection={rectIntersection}
+                    collisionDetection={customCollisionDetection}
                     onDragStart={handleDragStart}
                     onDragOver={handleDragOver}
                     onDragEnd={handleDragEnd}
@@ -786,9 +1022,9 @@ export default function BoardPage() {
             lg:[&::-webkit-scrollbar-thumb]:bg-gray-300 lg:[&::-webkit-scrollbar-thumb]:rounded-full 
             space-y-4 lg:space-y-0"
                     >
-                        {filteredColumns.map((column, key) => (
+                        {filteredColumns.map((column) => (
                             <DroppableColumn
-                                key={key}
+                                key={column.id}
                                 column={column}
                                 onCreateTask={handleCreateTask}
                                 onEditColumn={handleEditColumn}
@@ -797,9 +1033,9 @@ export default function BoardPage() {
                                     items={column.tasks.map((task) => task.id)}
                                     strategy={verticalListSortingStrategy}
                                 >
-                                    <div className="space-y-3">
-                                        {column.tasks.map((tasks, key) => (
-                                            <SortableTask task={tasks} key={key} />
+                                    <div className="space-y-3 min-h-[150px]-test h-full flex-grow">
+                                        {column.tasks.map((task) => (
+                                            <SortableTask task={task} key={task.id} />
                                         ))}
                                     </div>
                                 </SortableContext>
