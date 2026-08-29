@@ -45,6 +45,7 @@ import {
     useSensors,
 } from "@dnd-kit/core";
 import {
+    arrayMove,
     SortableContext,
     useSortable,
     verticalListSortingStrategy,
@@ -622,163 +623,80 @@ export default function BoardPage() {
 
 
 
-    function handleDragOver(event: DragOverEvent) {
-        const { active, over } = event;
-        if (!over) return;
-
-        const activeId = active.id as string;
-        const overId = over.id as string;
-
-        if (activeId === overId) return;
-
-        // 1. Find source column by looking for the dragging task
-        const sourceColumn = columns.find((col) =>
-            col.tasks.some((task) => task.id === activeId)
-        );
-
-        // 2. Find target column
-        // First, check if overId matches a column container directly
-        let targetColumn = columns.find((col) => col.id === overId);
-        let isOverColumnContainer = !!targetColumn;
-
-        // If it's not a column ID, find the column that owns the hovered task
-        if (!targetColumn) {
-            targetColumn = columns.find((col) =>
-                col.tasks.some((task) => task.id === overId)
-            );
-        }
-
-        if (!sourceColumn || !targetColumn) return;
-
-        // SCENARIO A: Moving within the same column
-        if (sourceColumn.id === targetColumn.id) {
-            // If we are hovering directly over the column container itself, ignore re-sorting steps
-            if (isOverColumnContainer) return;
-
-            const activeIndex = sourceColumn.tasks.findIndex((t) => t.id === activeId);
-            const overIndex = targetColumn.tasks.findIndex((t) => t.id === overId);
-
-            if (activeIndex !== overIndex && overIndex !== -1) {
-                setColumns((prev) => prev.map((col) => {
-                    if (col.id === sourceColumn.id) {
-                        const nextTasks = [...col.tasks];
-                        const [movedTask] = nextTasks.splice(activeIndex, 1);
-                        nextTasks.splice(overIndex, 0, movedTask);
-                        return { ...col, tasks: nextTasks };
-                    }
-                    return col;
-                }));
-            }
-        } 
-        // SCENARIO B: Moving between different columns
-        else {
-            setColumns((prev) => {
-                const sourceCol = prev.find((c) => c.id === sourceColumn.id);
-                const targetCol = prev.find((c) => c.id === targetColumn.id);
-
-                if (!sourceCol || !targetCol) return prev;
-
-                const activeIndex = sourceCol.tasks.findIndex((t) => t.id === activeId);
-                const taskToMove = sourceCol.tasks[activeIndex];
-
-                if (!taskToMove) return prev;
-
-                // Determine drop index inside the new column
-                // If hovering over the column layout container, push it to the bottom
-                const overIndex = targetCol.tasks.findIndex((t) => t.id === overId);
-                const newIndex = overIndex >= 0 ? overIndex : targetCol.tasks.length;
-
-                return prev.map((col) => {
-                    if (col.id === sourceCol.id) {
-                        return { ...col, tasks: col.tasks.filter((t) => t.id !== activeId) };
-                    }
-                    if (col.id === targetCol.id) {
-                        // Prevent duplicate injections if already mid-render
-                        if (col.tasks.some((t) => t.id === activeId)) return col;
-
-                        const nextTasks = [...col.tasks];
-                        nextTasks.splice(newIndex, 0, taskToMove);
-                        return { ...col, tasks: nextTasks };
-                    }
-                    return col;
-                });
-            });
-        }
-    }
-    
-        async function handleDragEnd(event: DragEndEvent) {
-        const { active, over } = event;
-        if (!over) return;
-
-        const taskId = active.id as string;
-        const overId = over.id as string;
-
-        // Find final column & final index from the already modified state (via handleDragOver)
-        const currentColumn = columns.find((col) =>
-            col.tasks.some((task) => task.id === taskId)
-        );
-
-        if (!currentColumn) return;
-
-        const finalIndex = currentColumn.tasks.findIndex((task) => task.id === taskId);
-
-        try {
-            // Trigger your database update with the finalized calculations
-            await moveTask(taskId, currentColumn.id, finalIndex);
-        } catch (error) {
-            console.error("Failed to persist task position:", error);
-            // Optional: Revert your state here if your DB request fails
-        }
-    }
-
     // function handleDragOver(event: DragOverEvent) {
     //     const { active, over } = event;
     //     if (!over) return;
 
-    //     // Force convert the IDs to standard strings safely
-    //     const activeId = String(active.id);
-    //     const overId = String(over.id);
+    //     const activeId = active.id as string;
+    //     const overId = over.id as string;
 
-    //     const isOverAColumn = overId.startsWith("column-");
-    //     const cleanOverId = isOverAColumn ? overId.replace("column-", "") : overId;
+    //     if (activeId === overId) return;
 
-    //     // 1. Find source column by checking tasks
-    //     // Note: Cast col.id and task.id to String to ensure strict matching works
+    //     // 1. Find source column by looking for the dragging task
     //     const sourceColumn = columns.find((col) =>
-    //         col.tasks.some((task) => String(task.id) === activeId)
+    //         col.tasks.some((task) => task.id === activeId)
     //     );
 
     //     // 2. Find target column
-    //     let targetColumn = columns.find((col) =>
-    //         isOverAColumn
-    //             ? String(col.id) === cleanOverId
-    //             : col.tasks.some((task) => String(task.id) === cleanOverId)
-    //     );
+    //     // First, check if overId matches a column container directly
+    //     let targetColumn = columns.find((col) => col.id === overId);
+    //     let isOverColumnContainer = !!targetColumn;
+
+    //     // If it's not a column ID, find the column that owns the hovered task
+    //     if (!targetColumn) {
+    //         targetColumn = columns.find((col) =>
+    //             col.tasks.some((task) => task.id === overId)
+    //         );
+    //     }
 
     //     if (!sourceColumn || !targetColumn) return;
 
-    //     // Moving between different columns
-    //     if (sourceColumn.id !== targetColumn.id) {
+    //     // SCENARIO A: Moving within the same column
+    //     if (sourceColumn.id === targetColumn.id) {
+    //         // If we are hovering directly over the column container itself, ignore re-sorting steps
+    //         if (isOverColumnContainer) return;
+
+    //         const activeIndex = sourceColumn.tasks.findIndex((t) => t.id === activeId);
+    //         const overIndex = targetColumn.tasks.findIndex((t) => t.id === overId);
+
+    //         if (activeIndex !== overIndex && overIndex !== -1) {
+    //             setColumns((prev) => prev.map((col) => {
+    //                 if (col.id === sourceColumn.id) {
+    //                     const nextTasks = [...col.tasks];
+    //                     const [movedTask] = nextTasks.splice(activeIndex, 1);
+    //                     nextTasks.splice(overIndex, 0, movedTask);
+    //                     return { ...col, tasks: nextTasks };
+    //                 }
+    //                 return col;
+    //             }));
+    //         }
+    //     } 
+    //     // SCENARIO B: Moving between different columns
+    //     else {
     //         setColumns((prev) => {
     //             const sourceCol = prev.find((c) => c.id === sourceColumn.id);
     //             const targetCol = prev.find((c) => c.id === targetColumn.id);
 
     //             if (!sourceCol || !targetCol) return prev;
 
-    //             const activeIndex = sourceCol.tasks.findIndex((t) => String(t.id) === activeId);
+    //             const activeIndex = sourceCol.tasks.findIndex((t) => t.id === activeId);
     //             const taskToMove = sourceCol.tasks[activeIndex];
 
     //             if (!taskToMove) return prev;
 
-    //             const overIndex = targetCol.tasks.findIndex((t) => String(t.id) === cleanOverId);
+    //             // Determine drop index inside the new column
+    //             // If hovering over the column layout container, push it to the bottom
+    //             const overIndex = targetCol.tasks.findIndex((t) => t.id === overId);
     //             const newIndex = overIndex >= 0 ? overIndex : targetCol.tasks.length;
 
     //             return prev.map((col) => {
     //                 if (col.id === sourceCol.id) {
-    //                     return { ...col, tasks: col.tasks.filter((t) => String(t.id) !== activeId) };
+    //                     return { ...col, tasks: col.tasks.filter((t) => t.id !== activeId) };
     //                 }
     //                 if (col.id === targetCol.id) {
-    //                     if (col.tasks.some((t) => String(t.id) === activeId)) return col;
+    //                     // Prevent duplicate injections if already mid-render
+    //                     if (col.tasks.some((t) => t.id === activeId)) return col;
+
     //                     const nextTasks = [...col.tasks];
     //                     nextTasks.splice(newIndex, 0, taskToMove);
     //                     return { ...col, tasks: nextTasks };
@@ -788,6 +706,89 @@ export default function BoardPage() {
     //         });
     //     }
     // }
+    
+    //     async function handleDragEnd(event: DragEndEvent) {
+    //     const { active, over } = event;
+    //     if (!over) return;
+
+    //     const taskId = active.id as string;
+    //     const overId = over.id as string;
+
+    //     // Find final column & final index from the already modified state (via handleDragOver)
+    //     const currentColumn = columns.find((col) =>
+    //         col.tasks.some((task) => task.id === taskId)
+    //     );
+
+    //     if (!currentColumn) return;
+
+    //     const finalIndex = currentColumn.tasks.findIndex((task) => task.id === taskId);
+
+    //     try {
+    //         // Trigger your database update with the finalized calculations
+    //         await moveTask(taskId, currentColumn.id, finalIndex);
+    //     } catch (error) {
+    //         console.error("Failed to persist task position:", error);
+    //         // Optional: Revert your state here if your DB request fails
+    //     }
+    // }
+
+    function handleDragOver(event: DragOverEvent) {
+        const { active, over } = event;
+        if (!over) return;
+
+        // Force convert the IDs to standard strings safely
+        const activeId = String(active.id);
+        const overId = String(over.id);
+
+        const isOverAColumn = overId.startsWith("column-");
+        const cleanOverId = isOverAColumn ? overId.replace("column-", "") : overId;
+
+        // 1. Find source column by checking tasks
+        // Note: Cast col.id and task.id to String to ensure strict matching works
+        const sourceColumn = columns.find((col) =>
+            col.tasks.some((task) => String(task.id) === activeId)
+        );
+
+        // 2. Find target column
+        let targetColumn = columns.find((col) =>
+            isOverAColumn
+                ? String(col.id) === cleanOverId
+                : col.tasks.some((task) => String(task.id) === cleanOverId)
+        );
+
+        if (!sourceColumn || !targetColumn) return;
+
+        // Moving between different columns
+        if (sourceColumn.id !== targetColumn.id) {
+            setColumns((prev) => {
+                const sourceCol = prev.find((c) => c.id === sourceColumn.id);
+                const targetCol = prev.find((c) => c.id === targetColumn.id);
+
+                if (!sourceCol || !targetCol) return prev;
+
+                const activeIndex = sourceCol.tasks.findIndex((t) => String(t.id) === activeId);
+                const taskToMove = sourceCol.tasks[activeIndex];
+
+                if (!taskToMove) return prev;
+
+                const overIndex = targetCol.tasks.findIndex((t) => String(t.id) === cleanOverId);
+                const newIndex = overIndex >= 0 ? overIndex : targetCol.tasks.length;
+
+                return prev.map((col) => {
+                    if (col.id === sourceCol.id) {
+                        return { ...col, tasks: col.tasks.filter((t) => String(t.id) !== activeId) };
+                    }
+                    if (col.id === targetCol.id) {
+                        if (col.tasks.some((t) => String(t.id) === activeId)) return col;
+                        const nextTasks = [...col.tasks];
+                        nextTasks.splice(newIndex, 0, taskToMove);
+                        return { ...col, tasks: nextTasks };
+                    }
+                    return col;
+                });
+            });
+        }
+    }
 
     // async function handleDragEnd(event: DragEndEvent) {
     //     const { active, over } = event;
@@ -826,6 +827,55 @@ export default function BoardPage() {
     //         console.error("Failed to persist task position:", error);
     //     }
     // }
+
+    async function handleDragEnd(event: DragEndEvent) {
+        const { active, over } = event;
+        if (!over) return;
+
+        const taskId = String(active.id);
+        const overId = String(over.id);
+
+        const isOverAColumn = overId.startsWith("column-");
+        const cleanOverId = isOverAColumn ? overId.replace("column-", "") : overId;
+
+        const currentColumn = columns.find((col) =>
+            isOverAColumn
+                ? String(col.id) === cleanOverId
+                : col.tasks.some((task) => String(task.id) === taskId)
+        );
+
+        if (!currentColumn) return;
+
+        // 1. Calculate the old and target indices for the update
+        const oldIndex = currentColumn.tasks.findIndex((task) => String(task.id) === taskId);
+        const overIndex = currentColumn.tasks.findIndex((task) => String(task.id) === overId);
+
+        // If dropped on an empty column space, move to the end/start; otherwise use target index
+        const targetIndex = overIndex >= 0 ? overIndex : currentColumn.tasks.length;
+
+        // 2. Only trigger state updates if the position actually changed
+        if (oldIndex !== targetIndex) {
+            setColumns((prev) =>
+                prev.map((col) => {
+                    if (col.id === currentColumn.id) {
+                        return {
+                            ...col,
+                            tasks: arrayMove(col.tasks, oldIndex, targetIndex),
+                        };
+                    }
+                    return col;
+                })
+            );
+        }
+
+        try {
+            // 3. Persist the final position using the calculated targetIndex
+            await moveTask(taskId, currentColumn.id, targetIndex);
+        } catch (error) {
+            console.error("Failed to persist task position:", error);
+            // Optional: Revert your setColumns state here if the API fails
+        }
+    }
 
     async function handleCreateColumn(e: React.FormEvent) {
         e.preventDefault();
