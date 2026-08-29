@@ -541,6 +541,7 @@ export default function BoardPage() {
         }
     }
 
+    // original drag over
     // function handleDragOver(event: DragOverEvent) {
     //     const {active, over} = event;
     //     if (!over) return
@@ -581,7 +582,7 @@ export default function BoardPage() {
     //         }
     //     }
     // }
-
+    // original drag end
     // async function handleDragEnd(event: DragEndEvent) {
     //    const {active, over} = event;
     //     if (!over) return
@@ -622,7 +623,7 @@ export default function BoardPage() {
     // }
 
 
-
+    // second drag over
     // function handleDragOver(event: DragOverEvent) {
     //     const { active, over } = event;
     //     if (!over) return;
@@ -706,7 +707,7 @@ export default function BoardPage() {
     //         });
     //     }
     // }
-    
+    // second drag end
     //     async function handleDragEnd(event: DragEndEvent) {
     //     const { active, over } = event;
     //     if (!over) return;
@@ -790,6 +791,7 @@ export default function BoardPage() {
         }
     }
 
+    // third drag end
     // async function handleDragEnd(event: DragEndEvent) {
     //     const { active, over } = event;
     //     if (!over) return;
