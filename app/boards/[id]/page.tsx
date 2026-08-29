@@ -3,22 +3,24 @@
 import Navbar from "@/components/navbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useBoard } from "@/lib/hooks/useBoards";
@@ -27,50 +29,76 @@ import { Calendar, MoreHorizontal, Plus, Pointer, User } from "lucide-react";
 import { useParams } from "next/navigation";
 import React, { useState } from "react";
 import {
-    closestCenter,
-  closestCorners,
-  CollisionDetection,
-  DndContext,
-  DragEndEvent,
-  DragOverEvent,
-  DragOverlay,
-  DragStartEvent,
-  getFirstCollision,
-  PointerSensor,
-  pointerWithin,
-  rectIntersection,
-  useDroppable,
-  useSensor,
-  useSensors,
+    CollisionDetection,
+    DndContext,
+    DragEndEvent,
+    DragOverEvent,
+    DragOverlay,
+    DragStartEvent,
+    getFirstCollision,
+    PointerSensor,
+    pointerWithin,
+    rectIntersection,
+    useDndContext,
+    useDroppable,
+    useSensor,
+    useSensors,
 } from "@dnd-kit/core";
 import {
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
+    SortableContext,
+    useSortable,
+    verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { getIntersectionRatio } from "@dnd-kit/core/dist/utilities/algorithms/rectIntersection";
 
 export function DroppableColumn({
     column,
     children,
     onCreateTask,
     onEditColumn,
+    onEditTask,
 }: {
     column: ColumnWithTasks;
     children: React.ReactNode;
     onCreateTask: (taskData: any) => Promise<void>;
     onEditColumn: (column: ColumnWithTasks) => void;
+    onEditTask: (task: Task) => void;
 }) {
-    const { setNodeRef, isOver } = useDroppable({ id: `column-${column.id}`  });
+
+    // const { setNodeRef, isOver } = useDroppable({ id: `column-${column.id}`  });
+    // return (
+    //     <div
+    //         ref={setNodeRef}
+    //         className={`w-full lg:flex-shrink-0 lg:w-80 flex flex-col min-h-[600px]-test transition-colors p-1 ${isOver ? "bg-blue-50 rounded-lg" : ""
+    //             }`}
+    //     >
+    //         <div
+    //             className={`bg-white rounded-lg shadow-sm border flex flex-col flex-grow-test h-full-test ${isOver ? "ring-2 ring-blue-300" : ""
+    //                 }`}
+    //         >
+
+    const columnId = `column-${column.id}`;
+    const { setNodeRef, isOver } = useDroppable({ id: columnId });
+
+    // Read the active drag data from global state
+    const { over } = useDndContext();
+
+    // Calculate if something is actively over this column or its child tasks
+    const isCurrentlyOver =
+        isOver ||
+        over?.id === columnId ||
+        over?.data.current?.sortable?.containerId === columnId;
+
+    const [isAddingTask, setIsAddingTask] = useState(false);
+
     return (
         <div
             ref={setNodeRef}
-            className={`w-full lg:flex-shrink-0 lg:w-80 flex flex-col min-h-[600px]-test transition-colors p-1 ${isOver ? "bg-blue-50 rounded-lg" : ""
+            className={`w-full lg:flex-shrink-0 lg:w-80 flex flex-col transition-colors p-1 ${isCurrentlyOver ? "bg-blue-50 rounded-lg" : ""
                 }`}
         >
             <div
-                className={`bg-white rounded-lg shadow-sm border flex flex-col flex-grow-test h-full-test ${isOver ? "ring-2 ring-blue-300" : ""
+                className={`bg-white rounded-lg shadow-sm border flex flex-col ${isCurrentlyOver ? "ring-2 ring-blue-300" : ""
                     }`}
             >
                 {/* Column Header */}
@@ -84,10 +112,9 @@ export function DroppableColumn({
                             </Badge>
                         </div>
                         <Button
-                            variant="ghost" 
-                            size="sm" 
+                            variant="ghost"
+                            size="sm"
                             className="flex-shrink-0"
-                            //onClick={() => onEditColumn(column)}
                             onClick={() => onEditColumn(column)}
                         >
                             <MoreHorizontal />
@@ -100,17 +127,15 @@ export function DroppableColumn({
                     {children}
 
                     {/* Add task dialog */}
-                    <Dialog>
+                    <Dialog open={isAddingTask} onOpenChange={setIsAddingTask}>
                         <DialogTrigger
-                            className="w-full"
+                            className={buttonVariants({
+                                variant: "ghost",
+                                className: "w-full mt-3 text-gray-500 hover:text-gray-700 flex"
+                            })}
                         >
-                            <div
-                                // variant="ghost" 
-                                className="button-trigger w-full mt-3 text-gray-500 hover:text-gray-700"
-                                >
-                                <Plus />
-                                Add Task
-                            </div>
+                            <Plus />
+                            Add Task
                         </DialogTrigger>
                         <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
                             <DialogHeader>
@@ -127,6 +152,7 @@ export function DroppableColumn({
                                         id="title"
                                         name="title"
                                         placeholder="Enter task title"
+                                        required
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -166,7 +192,12 @@ export function DroppableColumn({
                                     <Input type="date" id="dueDate" name="dueDate" />
                                 </div>
                                 <div className="flex justify-end space-x-2 pt-4">
-                                    <Button type="submit">Create Task</Button>
+                                    <Button
+                                        type="submit"
+                                        className={buttonVariants({ variant: "default" })}
+                                    >
+                                        Create Task
+                                    </Button>
                                 </div>
                             </form>
                         </DialogContent>
@@ -177,16 +208,16 @@ export function DroppableColumn({
     );
 }
 
-function SortableTask({task} : {task: Task}) {
+function SortableTask({ task, onEditTask }: { task: Task, onEditTask: (task: Task) => void; }) {
 
     const {
-        attributes, 
-        listeners, 
-        setNodeRef, 
-        transform, 
-        transition, 
+        attributes,
+        listeners,
+        setNodeRef,
+        transform,
+        transition,
         isDragging,
-    } = useSortable({id: task.id});
+    } = useSortable({ id: task.id });
 
     const styles = {
         transform: CSS.Transform.toString(transform),
@@ -212,8 +243,25 @@ function SortableTask({task} : {task: Task}) {
                 <CardContent className="p-3 sm:p-4">
                     <div className="space-y-2 sm:space-y-3">
                         {/* Task Header */}
-                        <div className="flex items-start justify-between">
+                        {/* <div className="flex items-start justify-between">
                             <h4 className="font-medium text-gray-900 text-sm leading-tight flex-1 min-w-0 pr-2">{task.title}</h4>
+                        </div> */}
+
+                        {/* Task Header */}
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center">
+                                <h4 className="font-medium text-gray-900 text-sm leading-tight flex-1 min-w-0 pr-2">
+                                    {task.title}
+                                </h4>
+                            </div>
+                            <Button
+                                variant="ghost"
+                                size="xs"
+                                className="flex-shrink-0 relative -right-2"
+                                onClick={() => onEditTask(task)}
+                            >
+                                <MoreHorizontal />
+                            </Button>
                         </div>
 
                         {/* Task Description */}
@@ -246,7 +294,7 @@ function SortableTask({task} : {task: Task}) {
     )
 }
 
-function TaskOverlay({task} : {task: Task}) {
+function TaskOverlay({ task }: { task: Task }) {
     function getPriorityColor(priority: "low" | "medium" | "high"): string {
         switch (priority) {
             case "high":
@@ -264,8 +312,16 @@ function TaskOverlay({task} : {task: Task}) {
             <CardContent className="p-3 sm:p-4">
                 <div className="space-y-2 sm:space-y-3">
                     {/* Task Header */}
-                    <div className="flex items-start justify-between">
+                    {/* <div className="flex items-start justify-between">
                         <h4 className="font-medium text-gray-900 text-sm leading-tight flex-1 min-w-0 pr-2">{task.title}</h4>
+                    </div> */}
+
+                    {/* Task Header */}
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center">
+                            <h4 className="font-medium text-gray-900 text-sm leading-tight flex-1 min-w-0 pr-2 py-1">{task.title}</h4>
+                        </div>
+                        <div className={`w-2 h-2 rounded-full flex-shrink-0 ${getPriorityColor(task.priority)}`}></div>
                     </div>
 
                     {/* Task Description */}
@@ -289,7 +345,7 @@ function TaskOverlay({task} : {task: Task}) {
                                 </div>
                             )}
                         </div>
-                        <div className={`w-2 h-2 rounded-full flex-shrink-0 ${getPriorityColor(task.priority)}`}></div>
+                        {/* <div className={`w-2 h-2 rounded-full flex-shrink-0 ${getPriorityColor(task.priority)}`}></div> */}
                     </div>
                 </div>
             </CardContent>
@@ -298,7 +354,7 @@ function TaskOverlay({task} : {task: Task}) {
 }
 
 export default function BoardPage() {
-    const {id} = useParams<{id:string}>();
+    const { id } = useParams<{ id: string }>();
     const {
         board,
         createColumn,
@@ -308,6 +364,7 @@ export default function BoardPage() {
         setColumns,
         moveTask,
         updateColumn,
+        updateTask,
     } = useBoard(id);
 
     const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -315,33 +372,44 @@ export default function BoardPage() {
     const [newColor, setNewColor] = useState("");
 
     const [isFilterOpen, setIsFilterOpen] = useState(false);
+
     const [isCreatingColumn, setIsCreatingColumn] = useState(false);
     const [isEditingColumn, setIsEditingColumn] = useState(false);
 
     const [isAddingTask, setIsAddingTask] = useState(false);
+    const [isEditingTask, setIsEditingTask] = useState(false);
 
     const [newColumnTitle, setNewColumnTitle] = useState("");
     const [editingColumnTitle, setEditingColumnTitle] = useState("");
     const [editingColumn, setEditingColumn] = useState<ColumnWithTasks | null>(null);
 
-    const[filters, setFilters] = useState({
+    const [newTaskTitle, setNewTaskTitle] = useState("");
+    const [editingTaskTitle, setEditingTaskTitle] = useState("");
+    const [editingTaskDescription, setEditingTaskDescription] = useState("");
+    const [editingTaskAssignee, setEditingTaskAssignee] = useState("");
+    const [editingTaskDueDate, setEditingTaskDueDate] = useState("");
+    const [editingTaskPriority, setEditingTaskPriority] = useState<"low" | "medium" | "high">("medium");
+
+    const [editingTask, setEditingTask] = useState<Task | null>(null);
+
+    const [filters, setFilters] = useState({
         priority: [] as string[],
         assignee: [] as string[],
         dueDate: null as string | null,
     });
 
-    const [activeTask, setActiveTask ] = useState<Task | null>(null);
+    const [activeTask, setActiveTask] = useState<Task | null>(null);
 
     const sensors = useSensors(useSensor(
         PointerSensor, {
-            activationConstraint: {
-                distance: 8
-            }
-        })
+        activationConstraint: {
+            distance: 8
+        }
+    })
     );
 
-    function handleFilterChange (
-        type: "priority" | "assignee" | "dueDate", 
+    function handleFilterChange(
+        type: "priority" | "assignee" | "dueDate",
         value: string | string[] | null
     ) {
         setFilters((prev) => ({
@@ -360,17 +428,17 @@ export default function BoardPage() {
 
     async function handleUpdateBoard(e: React.FormEvent) {
         e.preventDefault();
-        if(!newTitle.trim() || !board) return;
+        if (!newTitle.trim() || !board) return;
         try {
             await updateBoard(board.id, {
-                title: newTitle.trim(), 
+                title: newTitle.trim(),
                 color: newColor || board.color,
             });
             setIsEditingTitle(false);
         } catch {
 
         }
-    } 
+    }
 
     async function createTask(taskData: {
         title: string;
@@ -378,7 +446,7 @@ export default function BoardPage() {
         assignee?: string;
         dueDate?: string;
         priority: "low" | "medium" | "high";
-  }) {
+    }) {
         const targetColumn = columns[0]
         if (!targetColumn) {
             throw new Error("No column available to add task")
@@ -387,9 +455,10 @@ export default function BoardPage() {
         await createRealTask(targetColumn.id, taskData);
     }
 
-    async function handleCreateTask(e: any) {
+    async function handleCreateTask(e: React.FormEvent<HTMLFormElement>, onSuccess?: () => void) {
         e.preventDefault();
         const formData = new FormData(e.currentTarget);
+
         const taskData = {
             title: formData.get("title") as string,
             description: (formData.get("description") as string) || undefined,
@@ -399,15 +468,65 @@ export default function BoardPage() {
                 (formData.get("priority") as "low" | "medium" | "high") || "medium",
         };
 
-        if (taskData.title.trim()) {
-            await createTask(taskData);
+        if (taskData.title && taskData.title.trim()) {
+            try {
+                await createTask(taskData);
 
-            const trigger = document.querySelector(
-                '[data-state="open"'
-            ) as HTMLElement;
-            if (trigger) trigger.click();
+                if (onSuccess) onSuccess();
 
+                e.currentTarget.reset();
+            } catch (err) {
+                console.error("Failed to create task:", err);
+            }
             setIsAddingTask(false);
+        }
+    }
+
+    async function handleUpdateTask(e: React.FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+
+        if (!editingTask) return;
+
+        const formData = new FormData(e.currentTarget);
+        const updatedTitle = formData.get("title") as string;
+        const updatedDescription = formData.get("description") as string;
+        const updatedAssignee = formData.get("assignee") as string;
+        const updatedPriority = formData.get("priority") as string;
+        const updatedDueDate = formData.get("dueDate") as string;
+
+        if (!updatedTitle || !updatedTitle.trim()) return;
+
+        const taskUpdates: Partial<Task> = {
+            title: updatedTitle.trim(),
+            description: updatedDescription && updatedDescription.trim() ? updatedDescription.trim() : null,
+            assignee: updatedAssignee && updatedAssignee.trim() ? updatedAssignee.trim() : null,
+            priority: (updatedPriority || "medium") as "low" | "medium" | "high",
+            due_date: updatedDueDate || null
+        };
+
+        const result = await updateTask(editingTask.id, taskUpdates);
+
+        setEditingTaskTitle("");
+        setEditingTaskDescription("");
+        setEditingTaskAssignee("");
+        if (setEditingTaskDueDate) setEditingTaskDueDate("");
+        setEditingTaskPriority("medium");
+        setIsEditingTask(false);
+        setEditingTask(null);
+    }
+
+    function handleEditTask(task: Task) {
+        setIsEditingTask(true);
+        setEditingTask(task);
+        setEditingTaskTitle(task.title);
+        setEditingTaskDescription(task.description || "");
+        setEditingTaskAssignee(task.assignee || "");
+        setEditingTaskPriority(task.priority || "medium");
+        if (task.due_date) {
+            const formattedDate = task.due_date.split('T')[0];
+            setEditingTaskDueDate(formattedDate);
+        } else {
+            setEditingTaskDueDate("");
         }
     }
 
@@ -416,9 +535,9 @@ export default function BoardPage() {
         const task = columns
             .flatMap((col) => col.tasks)
             .find((task) => task.id === taskId);
-            if (task) {
-                setActiveTask(task);
-            }
+        if (task) {
+            setActiveTask(task);
+        }
     }
 
     // function handleDragOver(event: DragOverEvent) {
@@ -493,7 +612,7 @@ export default function BoardPage() {
     //             const newIndex = targetColumn.tasks.findIndex(
     //                 (task) => task.id === overId
     //             );
-                
+
     //             if (oldIndex !== newIndex) {
     //                 await moveTask(taskId,targetColumn.id, newIndex);
     //             }
@@ -503,211 +622,210 @@ export default function BoardPage() {
 
 
 
-// function handleDragOver(event: DragOverEvent) {
-//     const { active, over } = event;
-//     if (!over) return;
+    // function handleDragOver(event: DragOverEvent) {
+    //     const { active, over } = event;
+    //     if (!over) return;
 
-//     const activeId = active.id as string;
-//     const overId = over.id as string;
+    //     const activeId = active.id as string;
+    //     const overId = over.id as string;
 
-//     if (activeId === overId) return;
+    //     if (activeId === overId) return;
 
-//     // 1. Find source column by looking for the dragging task
-//     const sourceColumn = columns.find((col) =>
-//         col.tasks.some((task) => task.id === activeId)
-//     );
+    //     // 1. Find source column by looking for the dragging task
+    //     const sourceColumn = columns.find((col) =>
+    //         col.tasks.some((task) => task.id === activeId)
+    //     );
 
-//     // 2. Find target column
-//     // First, check if overId matches a column container directly
-//     let targetColumn = columns.find((col) => col.id === overId);
-//     let isOverColumnContainer = !!targetColumn;
+    //     // 2. Find target column
+    //     // First, check if overId matches a column container directly
+    //     let targetColumn = columns.find((col) => col.id === overId);
+    //     let isOverColumnContainer = !!targetColumn;
 
-//     // If it's not a column ID, find the column that owns the hovered task
-//     if (!targetColumn) {
-//         targetColumn = columns.find((col) =>
-//             col.tasks.some((task) => task.id === overId)
-//         );
-//     }
+    //     // If it's not a column ID, find the column that owns the hovered task
+    //     if (!targetColumn) {
+    //         targetColumn = columns.find((col) =>
+    //             col.tasks.some((task) => task.id === overId)
+    //         );
+    //     }
 
-//     if (!sourceColumn || !targetColumn) return;
+    //     if (!sourceColumn || !targetColumn) return;
 
-//     // SCENARIO A: Moving within the same column
-//     if (sourceColumn.id === targetColumn.id) {
-//         // If we are hovering directly over the column container itself, ignore re-sorting steps
-//         if (isOverColumnContainer) return;
+    //     // SCENARIO A: Moving within the same column
+    //     if (sourceColumn.id === targetColumn.id) {
+    //         // If we are hovering directly over the column container itself, ignore re-sorting steps
+    //         if (isOverColumnContainer) return;
 
-//         const activeIndex = sourceColumn.tasks.findIndex((t) => t.id === activeId);
-//         const overIndex = targetColumn.tasks.findIndex((t) => t.id === overId);
+    //         const activeIndex = sourceColumn.tasks.findIndex((t) => t.id === activeId);
+    //         const overIndex = targetColumn.tasks.findIndex((t) => t.id === overId);
 
-//         if (activeIndex !== overIndex && overIndex !== -1) {
-//             setColumns((prev) => prev.map((col) => {
-//                 if (col.id === sourceColumn.id) {
-//                     const nextTasks = [...col.tasks];
-//                     const [movedTask] = nextTasks.splice(activeIndex, 1);
-//                     nextTasks.splice(overIndex, 0, movedTask);
-//                     return { ...col, tasks: nextTasks };
-//                 }
-//                 return col;
-//             }));
-//         }
-//     } 
-//     // SCENARIO B: Moving between different columns
-//     else {
-//         setColumns((prev) => {
-//             const sourceCol = prev.find((c) => c.id === sourceColumn.id);
-//             const targetCol = prev.find((c) => c.id === targetColumn.id);
-            
-//             if (!sourceCol || !targetCol) return prev;
+    //         if (activeIndex !== overIndex && overIndex !== -1) {
+    //             setColumns((prev) => prev.map((col) => {
+    //                 if (col.id === sourceColumn.id) {
+    //                     const nextTasks = [...col.tasks];
+    //                     const [movedTask] = nextTasks.splice(activeIndex, 1);
+    //                     nextTasks.splice(overIndex, 0, movedTask);
+    //                     return { ...col, tasks: nextTasks };
+    //                 }
+    //                 return col;
+    //             }));
+    //         }
+    //     } 
+    //     // SCENARIO B: Moving between different columns
+    //     else {
+    //         setColumns((prev) => {
+    //             const sourceCol = prev.find((c) => c.id === sourceColumn.id);
+    //             const targetCol = prev.find((c) => c.id === targetColumn.id);
 
-//             const activeIndex = sourceCol.tasks.findIndex((t) => t.id === activeId);
-//             const taskToMove = sourceCol.tasks[activeIndex];
+    //             if (!sourceCol || !targetCol) return prev;
 
-//             if (!taskToMove) return prev;
+    //             const activeIndex = sourceCol.tasks.findIndex((t) => t.id === activeId);
+    //             const taskToMove = sourceCol.tasks[activeIndex];
 
-//             // Determine drop index inside the new column
-//             // If hovering over the column layout container, push it to the bottom
-//             const overIndex = targetCol.tasks.findIndex((t) => t.id === overId);
-//             const newIndex = overIndex >= 0 ? overIndex : targetCol.tasks.length;
+    //             if (!taskToMove) return prev;
 
-//             return prev.map((col) => {
-//                 if (col.id === sourceCol.id) {
-//                     return { ...col, tasks: col.tasks.filter((t) => t.id !== activeId) };
-//                 }
-//                 if (col.id === targetCol.id) {
-//                     // Prevent duplicate injections if already mid-render
-//                     if (col.tasks.some((t) => t.id === activeId)) return col;
+    //             // Determine drop index inside the new column
+    //             // If hovering over the column layout container, push it to the bottom
+    //             const overIndex = targetCol.tasks.findIndex((t) => t.id === overId);
+    //             const newIndex = overIndex >= 0 ? overIndex : targetCol.tasks.length;
 
-//                     const nextTasks = [...col.tasks];
-//                     nextTasks.splice(newIndex, 0, taskToMove);
-//                     return { ...col, tasks: nextTasks };
-//                 }
-//                 return col;
-//             });
-//         });
-//     }
-// }
+    //             return prev.map((col) => {
+    //                 if (col.id === sourceCol.id) {
+    //                     return { ...col, tasks: col.tasks.filter((t) => t.id !== activeId) };
+    //                 }
+    //                 if (col.id === targetCol.id) {
+    //                     // Prevent duplicate injections if already mid-render
+    //                     if (col.tasks.some((t) => t.id === activeId)) return col;
 
-function handleDragOver(event: DragOverEvent) {
-    const { active, over } = event;
-    if (!over) return;
+    //                     const nextTasks = [...col.tasks];
+    //                     nextTasks.splice(newIndex, 0, taskToMove);
+    //                     return { ...col, tasks: nextTasks };
+    //                 }
+    //                 return col;
+    //             });
+    //         });
+    //     }
+    // }
+    //
+    //     async function handleDragEnd(event: DragEndEvent) {
+    //     const { active, over } = event;
+    //     if (!over) return;
 
-    // FIX: Force convert the IDs to standard strings safely
-    const activeId = String(active.id);
-    const overId = String(over.id);
+    //     const taskId = active.id as string;
+    //     const overId = over.id as string;
 
-    // Now .startsWith() will work flawlessly without breaking
-    const isOverAColumn = overId.startsWith("column-");
-    const cleanOverId = isOverAColumn ? overId.replace("column-", "") : overId;
+    //     // Find final column & final index from the already modified state (via handleDragOver)
+    //     const currentColumn = columns.find((col) =>
+    //         col.tasks.some((task) => task.id === taskId)
+    //     );
 
-    // 1. Find source column by checking tasks
-    // Note: Cast col.id and task.id to String to ensure strict matching works
-    const sourceColumn = columns.find((col) =>
-        col.tasks.some((task) => String(task.id) === activeId)
-    );
+    //     if (!currentColumn) return;
 
-    // 2. Find target column
-    let targetColumn = columns.find((col) =>
-        isOverAColumn 
-            ? String(col.id) === cleanOverId 
-            : col.tasks.some((task) => String(task.id) === cleanOverId)
-    );
+    //     const finalIndex = currentColumn.tasks.findIndex((task) => task.id === taskId);
 
-    if (!sourceColumn || !targetColumn) return;
+    //     try {
+    //         // Trigger your database update with the finalized calculations
+    //         await moveTask(taskId, currentColumn.id, finalIndex);
+    //     } catch (error) {
+    //         console.error("Failed to persist task position:", error);
+    //         // Optional: Revert your state here if your DB request fails
+    //     }
+    // }
 
-    // Moving between different columns
-    if (sourceColumn.id !== targetColumn.id) {
-        setColumns((prev) => {
-            const sourceCol = prev.find((c) => c.id === sourceColumn.id);
-            const targetCol = prev.find((c) => c.id === targetColumn.id);
-            
-            if (!sourceCol || !targetCol) return prev;
+    function handleDragOver(event: DragOverEvent) {
+        const { active, over } = event;
+        if (!over) return;
 
-            const activeIndex = sourceCol.tasks.findIndex((t) => String(t.id) === activeId);
-            const taskToMove = sourceCol.tasks[activeIndex];
+        // Force convert the IDs to standard strings safely
+        const activeId = String(active.id);
+        const overId = String(over.id);
 
-            if (!taskToMove) return prev;
+        const isOverAColumn = overId.startsWith("column-");
+        const cleanOverId = isOverAColumn ? overId.replace("column-", "") : overId;
 
-            const overIndex = targetCol.tasks.findIndex((t) => String(t.id) === cleanOverId);
-            const newIndex = overIndex >= 0 ? overIndex : targetCol.tasks.length;
+        // 1. Find source column by checking tasks
+        // Note: Cast col.id and task.id to String to ensure strict matching works
+        const sourceColumn = columns.find((col) =>
+            col.tasks.some((task) => String(task.id) === activeId)
+        );
 
-            return prev.map((col) => {
-                if (col.id === sourceCol.id) {
-                    return { ...col, tasks: col.tasks.filter((t) => String(t.id) !== activeId) };
-                }
-                if (col.id === targetCol.id) {
-                    if (col.tasks.some((t) => String(t.id) === activeId)) return col;
-                    const nextTasks = [...col.tasks];
-                    nextTasks.splice(newIndex, 0, taskToMove);
-                    return { ...col, tasks: nextTasks };
-                }
-                return col;
+        // 2. Find target column
+        let targetColumn = columns.find((col) =>
+            isOverAColumn
+                ? String(col.id) === cleanOverId
+                : col.tasks.some((task) => String(task.id) === cleanOverId)
+        );
+
+        if (!sourceColumn || !targetColumn) return;
+
+        // Moving between different columns
+        if (sourceColumn.id !== targetColumn.id) {
+            setColumns((prev) => {
+                const sourceCol = prev.find((c) => c.id === sourceColumn.id);
+                const targetCol = prev.find((c) => c.id === targetColumn.id);
+
+                if (!sourceCol || !targetCol) return prev;
+
+                const activeIndex = sourceCol.tasks.findIndex((t) => String(t.id) === activeId);
+                const taskToMove = sourceCol.tasks[activeIndex];
+
+                if (!taskToMove) return prev;
+
+                const overIndex = targetCol.tasks.findIndex((t) => String(t.id) === cleanOverId);
+                const newIndex = overIndex >= 0 ? overIndex : targetCol.tasks.length;
+
+                return prev.map((col) => {
+                    if (col.id === sourceCol.id) {
+                        return { ...col, tasks: col.tasks.filter((t) => String(t.id) !== activeId) };
+                    }
+                    if (col.id === targetCol.id) {
+                        if (col.tasks.some((t) => String(t.id) === activeId)) return col;
+                        const nextTasks = [...col.tasks];
+                        nextTasks.splice(newIndex, 0, taskToMove);
+                        return { ...col, tasks: nextTasks };
+                    }
+                    return col;
+                });
             });
-        });
-    }
-}
-
-async function handleDragEnd(event: DragEndEvent) {
-    const { active, over } = event;
-    if (!over) return;
-
-    // 1. Force convert everything to explicit strings to avoid runtime type crashes
-    const taskId = String(active.id);
-    const overId = String(over.id);
-
-    // 2. Safely strip the "column-" prefix if the user dropped onto the empty lane wrapper
-    const isOverAColumn = overId.startsWith("column-");
-    const cleanOverId = isOverAColumn ? overId.replace("column-", "") : overId;
-
-    // 3. Find the final destination column using both the task check and the column ID check
-    const currentColumn = columns.find((col) =>
-        isOverAColumn 
-            ? String(col.id) === cleanOverId 
-            : col.tasks.some((task) => String(task.id) === taskId)
-    );
-
-    if (!currentColumn) return;
-
-    // 4. Calculate the numerical sorting order index inside the list array
-    let finalIndex = currentColumn.tasks.findIndex((task) => String(task.id) === taskId);
-
-    // If finalIndex is -1 (meaning it was dropped on a completely empty column layout), 
-    // it belongs at position 0
-    if (finalIndex === -1) {
-        finalIndex = 0;
+        }
     }
 
-    try {
-        // 5. Safely persist the correct position back into your database
-        await moveTask(taskId, currentColumn.id, finalIndex);
-    } catch (error) {
-        console.error("Failed to persist task position:", error);
+    async function handleDragEnd(event: DragEndEvent) {
+        const { active, over } = event;
+        if (!over) return;
+
+        // 1. Force convert everything to explicit strings to avoid runtime type crashes
+        const taskId = String(active.id);
+        const overId = String(over.id);
+
+        // 2. Safely strip the "column-" prefix if the user dropped onto the empty lane wrapper
+        const isOverAColumn = overId.startsWith("column-");
+        const cleanOverId = isOverAColumn ? overId.replace("column-", "") : overId;
+
+        // 3. Find the final destination column using both the task check and the column ID check
+        const currentColumn = columns.find((col) =>
+            isOverAColumn
+                ? String(col.id) === cleanOverId
+                : col.tasks.some((task) => String(task.id) === taskId)
+        );
+
+        if (!currentColumn) return;
+
+        // 4. Calculate the numerical sorting order index inside the list array
+        let finalIndex = currentColumn.tasks.findIndex((task) => String(task.id) === taskId);
+
+        // If finalIndex is -1 (meaning it was dropped on a completely empty column layout), 
+        // it belongs at position 0
+        if (finalIndex === -1) {
+            finalIndex = 0;
+        }
+
+        try {
+            // 5. Safely persist the correct position back into your database
+            await moveTask(taskId, currentColumn.id, finalIndex);
+        } catch (error) {
+            console.error("Failed to persist task position:", error);
+        }
     }
-}
-
-//     async function handleDragEnd(event: DragEndEvent) {
-//     const { active, over } = event;
-//     if (!over) return;
-
-//     const taskId = active.id as string;
-//     const overId = over.id as string;
-
-//     // Find final column & final index from the already modified state (via handleDragOver)
-//     const currentColumn = columns.find((col) =>
-//         col.tasks.some((task) => task.id === taskId)
-//     );
-
-//     if (!currentColumn) return;
-
-//     const finalIndex = currentColumn.tasks.findIndex((task) => task.id === taskId);
-
-//     try {
-//         // Trigger your database update with the finalized calculations
-//         await moveTask(taskId, currentColumn.id, finalIndex);
-//     } catch (error) {
-//         console.error("Failed to persist task position:", error);
-//         // Optional: Revert your state here if your DB request fails
-//     }
-// }
 
     async function handleCreateColumn(e: React.FormEvent) {
         e.preventDefault();
@@ -743,7 +861,7 @@ async function handleDragEnd(event: DragEndEvent) {
         tasks: column.tasks.filter((task) => {
             // Filter by priority
             if (
-                filters.priority.length > 0 && 
+                filters.priority.length > 0 &&
                 !filters.priority.includes(task.priority)
             ) {
                 return false;
@@ -763,134 +881,134 @@ async function handleDragEnd(event: DragEndEvent) {
         }),
     }));
 
-      // Custom collision strategy designed for Kanban boards with empty columns
-  const customCollisionDetection: CollisionDetection = (args) => {
-    // 1. First, check if the pointer is directly inside an existing task card
-    const pointerCollisions = pointerWithin(args);
-    if (pointerCollisions.length > 0) return pointerCollisions;
+    // Custom collision strategy designed for Kanban boards with empty columns
+    const customCollisionDetection: CollisionDetection = (args) => {
+        // 1. First, check if the pointer is directly inside an existing task card
+        const pointerCollisions = pointerWithin(args);
+        if (pointerCollisions.length > 0) return pointerCollisions;
 
-    // 2. If no direct pointer hit, fallback to geometric bounding-box intersection
-    const rectCollisions = rectIntersection(args);
-    if (rectCollisions.length > 0) return rectCollisions;
+        // 2. If no direct pointer hit, fallback to geometric bounding-box intersection
+        const rectCollisions = rectIntersection(args);
+        if (rectCollisions.length > 0) return rectCollisions;
 
-    // 3. Last resort fallback: find the absolute closest layout corner bounding-box
-    return getFirstCollision(rectCollisions, "id") ? rectCollisions : [];
-  };
-    
+        // 3. Last resort fallback: find the absolute closest layout corner bounding-box
+        return getFirstCollision(rectCollisions, "id") ? rectCollisions : [];
+    };
+
     return (
         <>
-        <div className="min-h-screen bg-gray-50">
-            <Navbar 
-                boardTitle={board?.title}
-                onEditBoard={() => {
-                    setNewTitle(board?.title ?? "");
-                    setNewColor(board?.color ?? "");
-                    setIsEditingTitle(true);
-                }}
-                onFilterClick={() => setIsFilterOpen(true)}
-                filterCount={Object.values(filters).reduce(
-                    (count, v) =>
-                        count + (Array.isArray(v) ? v.length : v !== null ? 1: 0),
-                    0
-                )}
-            />
+            <div className="min-h-screen bg-gray-50">
+                <Navbar
+                    boardTitle={board?.title}
+                    onEditBoard={() => {
+                        setNewTitle(board?.title ?? "");
+                        setNewColor(board?.color ?? "");
+                        setIsEditingTitle(true);
+                    }}
+                    onFilterClick={() => setIsFilterOpen(true)}
+                    filterCount={Object.values(filters).reduce(
+                        (count, v) =>
+                            count + (Array.isArray(v) ? v.length : v !== null ? 1 : 0),
+                        0
+                    )}
+                />
 
-            <Dialog open={isEditingTitle} onOpenChange={setIsEditingTitle}>
-                <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
-                    <DialogHeader>
-                        <DialogTitle>Edit Board</DialogTitle>
-                    </DialogHeader>
-                    <form className="space-y-4" onSubmit={handleUpdateBoard}>
-                        <div className="space-y-2">
-                            <Label htmlFor="boardTitle">Board Title</Label>
-                            <Input 
-                                id="boardTitle"
-                                value={newTitle}
-                                onChange={(e) => setNewTitle(e.target.value)}
-                                placeholder="Enter board title..."
-                                required
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label>Board Color</Label>
-                            <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                                {[
-                                    "bg-blue-500",
-                                    "bg-green-500",
-                                    "bg-yellow-500",
-                                    "bg-red-500",
-                                    "bg-purple-500",
-                                    "bg-pink-500",
-                                    "bg-indigo-500",
-                                    "bg-gray-500",
-                                    "bg-orange-500",
-                                    "bg-teal-500",
-                                    "bg-cyan-500",
-                                    "bg-emerald-500",
-                                ].map((color, key) => (
-                                    <button
-                                        key={key}
-                                        type="button"
-                                        className={`w-8 h-8 rounded-full ${color} ${color === newColor
+                <Dialog open={isEditingTitle} onOpenChange={setIsEditingTitle}>
+                    <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
+                        <DialogHeader>
+                            <DialogTitle>Edit Board</DialogTitle>
+                        </DialogHeader>
+                        <form className="space-y-4" onSubmit={handleUpdateBoard}>
+                            <div className="space-y-2">
+                                <Label htmlFor="boardTitle">Board Title</Label>
+                                <Input
+                                    id="boardTitle"
+                                    value={newTitle}
+                                    onChange={(e) => setNewTitle(e.target.value)}
+                                    placeholder="Enter board title..."
+                                    required
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Board Color</Label>
+                                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                                    {[
+                                        "bg-blue-500",
+                                        "bg-green-500",
+                                        "bg-yellow-500",
+                                        "bg-red-500",
+                                        "bg-purple-500",
+                                        "bg-pink-500",
+                                        "bg-indigo-500",
+                                        "bg-gray-500",
+                                        "bg-orange-500",
+                                        "bg-teal-500",
+                                        "bg-cyan-500",
+                                        "bg-emerald-500",
+                                    ].map((color, key) => (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            className={`w-8 h-8 rounded-full ${color} ${color === newColor
                                                 ? "ring-2 ring-offset-2 ring-gray-900"
                                                 : ""
-                                            } `}
-                                        onClick={() => setNewColor(color)}
-                                    />
-                                ))}
+                                                } `}
+                                            onClick={() => setNewColor(color)}
+                                        />
+                                    ))}
+                                </div>
                             </div>
-                        </div>
-                        <div className="flex justify-end space-x-2">
+                            <div className="flex justify-end space-x-2">
                                 <Button type="button" variant="outline" onClick={() => setIsEditingTitle(false)}>
                                     Cancel
                                 </Button>
                                 <Button type="submit">
                                     Save Changes
                                 </Button>
-                        </div>
-                    </form>
-                </DialogContent>
-            </Dialog>
-
-            <Dialog open={isFilterOpen} onOpenChange={setIsFilterOpen}>
-                <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
-                    <DialogHeader>
-                        <DialogTitle>Filter Tasks</DialogTitle>
-                        <p className="text-sm text-gray-600">
-                            Filter tasks by priority, assignee, or due date
-                        </p>
-                    </DialogHeader>
-                    <div className="space-y-4">
-                        <div className="space-y-2">
-                            <Label>Priority</Label>
-                            <div className="flex flex-wrap gap-2">
-                                {["low", "medium", "high"].map((priority, key) => (
-                                    <Button 
-                                        onClick={() => {
-                                            const newPriorities = 
-                                                filters.priority.includes(
-                                                    priority
-                                                ) 
-                                                    ? filters.priority.filter((p) => p !== priority)
-                                                    : [...filters.priority, priority];
-
-                                                    handleFilterChange("priority", newPriorities);
-                                        }}
-                                        key={key} 
-                                        variant={
-                                            filters.priority.includes(priority) 
-                                            ? "default" 
-                                            : "outline"
-                                        } 
-                                        size="sm"
-                                    >
-                                        {priority.charAt(0).toUpperCase() + priority.slice(1)}
-                                    </Button>
-                                ))}
                             </div>
-                        </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
 
-                        {/* <div className="space-y-2">
+                <Dialog open={isFilterOpen} onOpenChange={setIsFilterOpen}>
+                    <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
+                        <DialogHeader>
+                            <DialogTitle>Filter Tasks</DialogTitle>
+                            <p className="text-sm text-gray-600">
+                                Filter tasks by priority, assignee, or due date
+                            </p>
+                        </DialogHeader>
+                        <div className="space-y-4">
+                            <div className="space-y-2">
+                                <Label>Priority</Label>
+                                <div className="flex flex-wrap gap-2">
+                                    {["low", "medium", "high"].map((priority, key) => (
+                                        <Button
+                                            onClick={() => {
+                                                const newPriorities =
+                                                    filters.priority.includes(
+                                                        priority
+                                                    )
+                                                        ? filters.priority.filter((p) => p !== priority)
+                                                        : [...filters.priority, priority];
+
+                                                handleFilterChange("priority", newPriorities);
+                                            }}
+                                            key={key}
+                                            variant={
+                                                filters.priority.includes(priority)
+                                                    ? "default"
+                                                    : "outline"
+                                            }
+                                            size="sm"
+                                        >
+                                            {priority.charAt(0).toUpperCase() + priority.slice(1)}
+                                        </Button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* <div className="space-y-2">
                             <Label>Assignee</Label>
                             <div className="flex flex-wrap gap-2">
                                 {["low", "medium", "high"].map((priority, key) => (
@@ -899,167 +1017,176 @@ async function handleDragEnd(event: DragEndEvent) {
                             </div>
                         </div> */}
 
-                        <div className="space-y-2">
-                            <Label>Due Date</Label>
-                            <Input 
-                                type="date" 
-                                value={filters.dueDate || ""} 
-                                onChange={(e) => 
-                                    handleFilterChange("dueDate", e.target.value || null)
+                            <div className="space-y-2">
+                                <Label>Due Date</Label>
+                                <Input
+                                    type="date"
+                                    value={filters.dueDate || ""}
+                                    onChange={(e) =>
+                                        handleFilterChange("dueDate", e.target.value || null)
                                     }
                                 />
+                            </div>
+
+                            <div className="flex justify-between pt-4">
+                                <Button
+                                    type="button"
+                                    variant={"outline"}
+                                    onClick={clearFilters}
+                                >
+                                    Clear Filters
+                                </Button>
+                                <Button type="button" onClick={() => setIsFilterOpen(false)}>Apply Filters</Button>
+                            </div>
+                        </div>
+                    </DialogContent>
+                </Dialog>
+
+                {/* Board Content */}
+                <main className="container mx-auto px-2 sm:px-4 py-4 sm:py-6">
+                    {/* Stats */}
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 space-y-4 sm:space-y-0">
+                        <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+                            <div className="text-sm text-gray-600">
+                                <span className="font-medium">Total Tasks: </span>
+                                {columns.reduce((sum, col) => sum + col.tasks.length, 0)}
+                            </div>
                         </div>
 
-                        <div className="flex justify-between pt-4">
-                            <Button 
-                                type="button" 
-                                variant={"outline"}
-                                onClick={clearFilters}
-                            >
-                                Clear Filters
-                            </Button>
-                            <Button type="button" onClick={() => setIsFilterOpen(false)}>Apply Filters</Button>
-                        </div>
-                    </div>
-                </DialogContent>
-            </Dialog>
-
-            {/* Board Content */}
-            <main className="container mx-auto px-2 sm:px-4 py-4 sm:py-6">
-                {/* Stats */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 space-y-4 sm:space-y-0">
-                    <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-                        <div className="text-sm text-gray-600">
-                            <span className="font-medium">Total Tasks: </span>
-                            {columns.reduce((sum,col) => sum + col.tasks.length, 0)}
-                        </div>
-                    </div>
-
-                    {/* Add task dialog */}
-                    <Dialog open={isAddingTask} onOpenChange={setIsAddingTask}>
-                        <DialogTrigger>
-                            <div 
-                                className="w-full sm:w-auto"
-                                onClick={() => setIsAddingTask(true)}
+                        {/* Add task dialog */}
+                        <Dialog open={isAddingTask} onOpenChange={setIsAddingTask}>
+                            <DialogTrigger
+                                className={buttonVariants({
+                                    className: "w-full sm:w-auto"
+                                })}
                             >
                                 <Plus />
                                 Add Task
-                            </div>
-                        </DialogTrigger>
-                        <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
-                            <DialogHeader>
-                                <DialogTitle>Create New Task</DialogTitle>
-                                <p className="text-sm text-gray-600">
-                                    Add a task to the board
-                                </p>
-                            </DialogHeader>
+                            </DialogTrigger>
+                            <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
+                                <DialogHeader>
+                                    <DialogTitle>Create New Task</DialogTitle>
+                                    <p className="text-sm text-gray-600">
+                                        Add a task to the board
+                                    </p>
+                                </DialogHeader>
 
-                            <form className="space-y-4" onSubmit={handleCreateTask}>
-                                <div className="space-y-2">
-                                    <Label>Title *</Label>
-                                    <Input
-                                        id="title"
-                                        name="title"
-                                        placeholder="Enter task title"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>Description</Label>
-                                    <Textarea
-                                        id="description"
-                                        name="description"
-                                        placeholder="Enter task description"
-                                        rows={3}
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>Assignee</Label>
-                                    <Input
-                                        id="assignee"
-                                        name="assignee"
-                                        placeholder="Who should do this?"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>Priorty</Label>
-                                    <Select name="priority" defaultValue="medium">
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {["low", "medium", "high"].map((priority, key) => (
-                                                <SelectItem key={key} value={priority}>
-                                                    {priority.charAt(0).toUpperCase() + priority.slice(1)}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>Due Date</Label>
-                                    <Input type="date" id="dueDate" name="dueDate" />
-                                </div>
-                                <div className="flex justify-end space-x-2 pt-4">
-                                    <Button type="submit">Create Task</Button>
-                                </div>
-                            </form>
-                        </DialogContent>
-                    </Dialog>
-                </div>
-
-                <DndContext 
-                    sensors={sensors}
-                    // collisionDetection={rectIntersection}
-                    collisionDetection={customCollisionDetection}
-                    onDragStart={handleDragStart}
-                    onDragOver={handleDragOver}
-                    onDragEnd={handleDragEnd}
-                >
-                    {/* Board Columns */}
-                    <div className="flex flex-col lg:flex-row lg:space-x-6 lg:overflow-x-auto 
-            lg:pb-6 lg:px-2 lg:-mx-2 lg:[&::-webkit-scrollbar]:h-2 
-            lg:[&::-webkit-scrollbar-track]:bg-gray-100 
-            lg:[&::-webkit-scrollbar-thumb]:bg-gray-300 lg:[&::-webkit-scrollbar-thumb]:rounded-full 
-            space-y-4 lg:space-y-0"
-                    >
-                        {filteredColumns.map((column) => (
-                            <DroppableColumn
-                                key={column.id}
-                                column={column}
-                                onCreateTask={handleCreateTask}
-                                onEditColumn={handleEditColumn}
-                            >
-                                <SortableContext
-                                    items={column.tasks.map((task) => task.id)}
-                                    strategy={verticalListSortingStrategy}
+                                <form
+                                    className="space-y-4"
+                                    onSubmit={handleCreateTask}
                                 >
-                                    <div className="space-y-3 min-h-[150px]-test h-full flex-grow">
-                                        {column.tasks.map((task) => (
-                                            <SortableTask task={task} key={task.id} />
-                                        ))}
+                                    <div className="space-y-2">
+                                        <Label>Title *</Label>
+                                        <Input
+                                            id="title"
+                                            name="title"
+                                            placeholder="Enter task title"
+                                            required
+                                        />
                                     </div>
-                                </SortableContext>
-                            </DroppableColumn>
-                        ))}
-
-                        <div className="w-full lg:flex-shrink-0 lg:w-80">
-                            <Button 
-                                variant="outline" 
-                                className="w-full h-full min-h-[200px] border-dashed border-2 text-gray-500 hover:text-gray"
-                                onClick={() => setIsCreatingColumn(true)}
-                            >
-                                <Plus />
-                                Add another list
-                            </Button>
-                        </div>
-
-                        <DragOverlay>
-                            {activeTask ? <TaskOverlay task={activeTask} /> : null }
-                        </DragOverlay>
+                                    <div className="space-y-2">
+                                        <Label>Description</Label>
+                                        <Textarea
+                                            id="description"
+                                            name="description"
+                                            placeholder="Enter task description"
+                                            rows={3}
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Assignee</Label>
+                                        <Input
+                                            id="assignee"
+                                            name="assignee"
+                                            placeholder="Who should do this?"
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Priorty</Label>
+                                        <Select name="priority" defaultValue="medium">
+                                            <SelectTrigger>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {["low", "medium", "high"].map((priority, key) => (
+                                                    <SelectItem key={key} value={priority}>
+                                                        {priority.charAt(0).toUpperCase() + priority.slice(1)}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Due Date</Label>
+                                        <Input type="date" id="dueDate" name="dueDate" />
+                                    </div>
+                                    <div className="flex justify-end space-x-2 pt-4">
+                                        <Button type="submit">Create Task</Button>
+                                    </div>
+                                </form>
+                            </DialogContent>
+                        </Dialog>
                     </div>
-                </DndContext>
-            </main>
-        </div>
+
+                    <DndContext
+                        sensors={sensors}
+                        // collisionDetection={rectIntersection}
+                        collisionDetection={customCollisionDetection}
+                        onDragStart={handleDragStart}
+                        onDragOver={handleDragOver}
+                        onDragEnd={handleDragEnd}
+                    >
+                        {/* Board Columns */}
+                        <div className="flex flex-col lg:flex-row lg:space-x-6 lg:overflow-x-auto 
+                            lg:pb-6 lg:px-2 lg:-mx-2 lg:[&::-webkit-scrollbar]:h-2 
+                            lg:[&::-webkit-scrollbar-track]:bg-gray-100 
+                            lg:[&::-webkit-scrollbar-thumb]:bg-gray-300 lg:[&::-webkit-scrollbar-thumb]:rounded-full 
+                            space-y-4 lg:space-y-0"
+                        >
+                            {filteredColumns.map((column) => (
+                                <DroppableColumn
+                                    key={column.id}
+                                    column={column}
+                                    onCreateTask={handleCreateTask}
+                                    onEditColumn={handleEditColumn}
+                                    onEditTask={handleEditTask}
+                                >
+                                    <SortableContext
+                                        id={`column-${column.id}`}
+                                        items={column.tasks.map((task) => task.id)}
+                                        strategy={verticalListSortingStrategy}
+                                    >
+                                        <div className="space-y-3 h-full flex-grow">
+                                            {column.tasks.map((task) => (
+                                                <SortableTask
+                                                    task={task}
+                                                    key={task.id}
+                                                    onEditTask={handleEditTask}
+                                                />
+                                            ))}
+                                        </div>
+                                    </SortableContext>
+                                </DroppableColumn>
+                            ))}
+
+                            <div className="w-full lg:flex-shrink-0 lg:w-80">
+                                <Button
+                                    variant="outline"
+                                    className="w-full h-full min-h-[200px] border-dashed border-2 text-gray-500 hover:text-gray"
+                                    onClick={() => setIsCreatingColumn(true)}
+                                >
+                                    <Plus />
+                                    Add another list
+                                </Button>
+                            </div>
+
+                            <DragOverlay>
+                                {activeTask ? <TaskOverlay task={activeTask} /> : null}
+                            </DragOverlay>
+                        </div>
+                    </DndContext>
+                </main>
+            </div>
 
             <Dialog open={isCreatingColumn} onOpenChange={setIsCreatingColumn}>
                 <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
@@ -1073,13 +1200,13 @@ async function handleDragEnd(event: DragEndEvent) {
                                 <Label>
                                     Column Title
                                 </Label>
-                                <Input 
-                                    id="columnTitle" 
-                                    value={newColumnTitle} 
+                                <Input
+                                    id="columnTitle"
+                                    value={newColumnTitle}
                                     onChange={(e) => setNewColumnTitle(e.target.value)}
                                     placeholder="Enter column title..."
                                     required
-                                    />
+                                />
                             </div>
                             <div className="space-x-2 flex justify-end">
                                 <Button
@@ -1093,10 +1220,10 @@ async function handleDragEnd(event: DragEndEvent) {
                             </div>
                         </form>
                     </DialogHeader>
-            </DialogContent>
-        </Dialog>
+                </DialogContent>
+            </Dialog>
 
-        <Dialog open={isEditingColumn} onOpenChange={setIsEditingColumn}>
+            <Dialog open={isEditingColumn} onOpenChange={setIsEditingColumn}>
                 <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
                     <DialogHeader>
                         <DialogTitle>Edit Column</DialogTitle>
@@ -1108,13 +1235,13 @@ async function handleDragEnd(event: DragEndEvent) {
                                 <Label>
                                     Column Title
                                 </Label>
-                                <Input 
-                                    id="columnTitle" 
-                                    value={editingColumnTitle} 
+                                <Input
+                                    id="columnTitle"
+                                    value={editingColumnTitle}
                                     onChange={(e) => setEditingColumnTitle(e.target.value)}
                                     placeholder="Enter column title..."
                                     required
-                                    />
+                                />
                             </div>
                             <div className="space-x-2 flex justify-end">
                                 <Button
@@ -1132,8 +1259,102 @@ async function handleDragEnd(event: DragEndEvent) {
                             </div>
                         </form>
                     </DialogHeader>
-            </DialogContent>
-        </Dialog>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={isEditingTask} onOpenChange={setIsEditingTask}>
+                <DialogContent className="w-[95vw] max-w-[425px] mx-auto">
+                    <DialogHeader>
+                        <DialogTitle>Edit Task</DialogTitle>
+                        <p className="text-sm text-gray-600">
+                            Update the title of your task
+                        </p>
+                    </DialogHeader>
+                    <form className="space-y-4" onSubmit={handleUpdateTask}>
+                        <div className="space-y-2">
+                            <Label>
+                                Task Title
+                            </Label>
+                            <Input
+                                id="taskTitle"
+                                name="title"
+                                value={editingTaskTitle}
+                                onChange={(e) => setEditingTaskTitle(e.target.value)}
+                                placeholder="Enter column title..."
+                                required
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Description</Label>
+                            <Textarea
+                                id="description"
+                                name="description"
+                                value={editingTaskDescription}
+                                onChange={(e) => setEditingTaskDescription(e.target.value)}
+                                placeholder="Enter task description"
+                                rows={3}
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Assignee</Label>
+                            <Input
+                                id="assignee"
+                                name="assignee"
+                                value={editingTaskAssignee}
+                                onChange={(e) => setEditingTaskAssignee(e.target.value)}
+                                placeholder="Who should do this?"
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Priorty</Label>
+                            <Select
+                                name="priority"
+                                defaultValue="medium"
+                                value={editingTaskPriority}
+                                onValueChange={(value: string | null) => {
+                                    const safeValue = (value || "medium") as "low" | "medium" | "high";
+                                    setEditingTaskPriority(safeValue);
+                                }}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {["low", "medium", "high"].map((priority, key) => (
+                                        <SelectItem key={key} value={priority}>
+                                            {priority.charAt(0).toUpperCase() + priority.slice(1)}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Due Date</Label>
+                            <Input
+                                type="date"
+                                id="dueDate"
+                                name="dueDate"
+                                value={editingTaskDueDate}
+                                onChange={(e) => setEditingTaskDueDate(e.target.value)}
+                            />
+                        </div>
+                        <div className="space-x-2 flex justify-end">
+                            <Button
+                                type="button"
+                                onClick={() => {
+                                    setIsEditingTask(false)
+                                    setEditingTaskTitle("")
+                                    setEditingTask(null)
+                                }}
+                                variant="ghost"
+                            >
+                                Cancel
+                            </Button>
+                            <Button type="submit">Edit Task</Button>
+                        </div>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </>
     )
 }

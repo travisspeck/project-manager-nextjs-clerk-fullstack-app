@@ -16,7 +16,15 @@ export const boardService = {
     async getBoards(supabase : SupabaseClient, userId: string): Promise<Board[]> {
         const { data, error} = await supabase
             .from("boards")
-            .select("*")
+            .select(`
+                *,
+                columns (
+                    id,
+                    tasks (
+                        id
+                    )
+                )
+            `)
             .eq("user_id", userId)
             .order("created_at", {ascending: false});
 
@@ -130,6 +138,28 @@ export const taskService = {
 
         if (error) throw error;
 
+        return data;
+    },
+
+    async updateTask(
+        supabase: SupabaseClient,
+        taskId: string,
+        updates: Partial<Task>
+    ): Promise<Task> {
+        // Strip out the nested relation object if it exists
+        const { columns, ...pureUpdates } = updates as any;
+
+        const { data, error } = await supabase
+            .from("tasks")
+            .update(pureUpdates)
+            .eq("id", taskId)
+            .select()
+            .single();
+
+        if (error) {
+            console.error("Supabase Error Details:", error.message, error.hint);
+            throw error;
+        }
         return data;
     },
 

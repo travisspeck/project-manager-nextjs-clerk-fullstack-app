@@ -152,6 +152,29 @@ export function useBoard(boardId: string) {
         }
     }
 
+    async function updateTask(taskId: string, updates: Partial<Task>) {
+        try {
+            const updatedTask = await taskService.updateTask(
+                supabase!,
+                taskId,
+                updates
+            );
+
+            setColumns((prevColumns) =>
+                prevColumns.map((col) => ({
+                    ...col,
+                    tasks: col.tasks.map((t) => (t.id === taskId ? updatedTask : t)),
+                }))
+            );
+
+            return updatedTask;
+        } catch (err) {
+            setError(
+                err instanceof Error ? err.message : "Failed to update the board."
+            );
+        }
+    }
+
     async function moveTask(
         taskId: string,
         newColumnId: string,
@@ -239,6 +262,7 @@ export function useBoard(boardId: string) {
         moveTask,
         createColumn,
         updateColumn,
+        updateTask,
     };
 
 }

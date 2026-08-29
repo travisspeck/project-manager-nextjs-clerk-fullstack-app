@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import {ClerkProvider} from "@clerk/nextjs";
+import {ClerkLoaded, ClerkLoading, ClerkProvider} from "@clerk/nextjs";
 import "./globals.css";
 import SupabaseProvider from "@/lib/supabase/SupabaseProvider";
+import { Loader2 } from "lucide-react";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -29,9 +30,28 @@ export default function RootLayout({
         <body
           className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
         >
-          <SupabaseProvider>
+          {/* <SupabaseProvider>
             {children}
-          </SupabaseProvider>
+          </SupabaseProvider> */}
+
+                    {/* 1. Show your beautiful custom spinner while Clerk initializes */}
+          <ClerkLoading>
+            <div className="flex flex-col items-center justify-center min-h-screen w-full gap-3 bg-white dark:bg-black">
+              <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
+              <span className="text-sm font-medium text-gray-500 animate-pulse">
+                Authenticating user...
+              </span>
+            </div>
+          </ClerkLoading>
+
+          {/* 2. Only load Supabase and your application once Clerk is ready */}
+          <ClerkLoaded>
+            <SupabaseProvider>
+              {children}
+            </SupabaseProvider>
+          </ClerkLoaded>
+
+          
         </body>
       </html>
     </ClerkProvider>

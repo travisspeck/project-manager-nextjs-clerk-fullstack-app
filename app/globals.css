@@ -116,6 +116,42 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+.button-trigger {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    opacity: 1;
+    background-color: #0000;
+    border-radius: 0;
+    appearance: button;
+    display: inline-flex;
+    height: calc(var(--spacing) * 7);
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing);
+    border-radius: min(var(--radius-md), 12px);
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+    border-color: #0000;
+    background-clip: padding-box;
+    padding-inline: calc(var(--spacing) * 2.5);
+    font-size: .8rem;
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+        transition-property: all;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+        --tw-outline-style: none;
+    outline-style: none;
+        -webkit-user-select: none;
+    user-select: none;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { usePlan } from "@/lib/contexts/PlanContext";
 import { useBoards } from "@/lib/hooks/useBoards";
-import { Board } from "@/lib/supabase/models";
+import { Board, ColumnWithTasks, Task } from "@/lib/supabase/models";
 import { useUser } from "@clerk/nextjs";
 import { ChartColumn, Filter, Grid3x3, Kanban, List, Loader2, Plus, Rocket, Search } from "lucide-react";
 import Link from "next/link";
@@ -39,23 +39,41 @@ export default function DashboardPage() {
 
     const canCreateBoard = !isFreeUser || boards.length < 3;
 
-    const boardsWithTaskCount = boards.map((board: Board) => ({
-        ...board,
-        taskCount: 0, // This would need to be calculated from actual data
-    }));
+    interface BoardWithColumnsAndTasks extends Board {
+        columns: ColumnWithTasks[];
+    }
 
-    const filteredBoards = boardsWithTaskCount.filter((board: Board) => {
+    const boardsWithTaskCount = (boards as BoardWithColumnsAndTasks[]).map((board) => {
+        const totalTasks = board.columns?.reduce((sum: number, col: any) => {
+            return sum + (col.tasks?.length || 0);
+        }, 0) || 0;
+        return {
+            ...board,
+            taskCount: totalTasks,
+        };
+    })
+
+    const totalTaskCount = boardsWithTaskCount.reduce((sum, board) => {
+        return sum + board.taskCount;
+    }, 0);
+
+    const filteredBoards = boardsWithTaskCount.filter((board) => {
+   
         const matchesSearch = board.title
             .toLowerCase()
             .includes(filters.search.toLocaleLowerCase());
 
-            const matchesDateRange = 
-                (!filters.dateRange.start || 
+        const matchesDateRange =
+            (!filters.dateRange.start ||
                 new Date(board.created_at) >= new Date(filters.dateRange.start)) &&
-                (!filters.dateRange.end || 
+            (!filters.dateRange.end ||
                 new Date(board.created_at) <= new Date(filters.dateRange.end));
 
-            return matchesSearch && matchesDateRange;
+        const matchesTaskCount =
+            (filters.taskCount.min === null || board.taskCount >= filters.taskCount.min) &&
+            (filters.taskCount.max === null || board.taskCount <= filters.taskCount.max);
+
+        return matchesTaskCount && matchesSearch && matchesDateRange;
     });
 
     function clearFilters() {
@@ -81,13 +99,18 @@ export default function DashboardPage() {
         await createBoard({title: "New Board"});
     };
 
-    // if (loading) {
-    //     return (
-    //         <div>
-    //             <Loader2 /> <span>Loading boards...</span>
-    //         </div>
-    //     )
-    // }
+    if (loading) {
+        return (
+            <div className="flex flex-col items-center justify-center min-h-[400px] gap-3">
+            {/* animate-spin keeps the loader rotating smoothly */}
+            <Loader2 className="h-6 w-6 animate-spin text-blue-500" /> 
+            {/* animate-pulse adds a premium fading text effect */}
+            <span className="text-sm font-medium text-gray-500 animate-pulse">
+                Gathering your boards...
+            </span>
+        </div>
+        )
+    }
 
     if (error) {
         return (
@@ -170,7 +193,7 @@ export default function DashboardPage() {
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="text-xs sm:text-sm font-medium text-gray-600">Total Tasks</p>
-                                    <p className="text-xl sm:text-2xl font-bold text-gray-900">{boards.length}</p>
+                                    <p className="text-xl sm:text-2xl font-bold text-gray-900">{totalTaskCount}</p>
                                 </div>
                                 <div className="h-10 w-10 sm:h-12 sm:w-12 bg-blue-100 rounded-lg flex items-center justify-center">
                                     <Kanban className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600" />
@@ -397,6 +420,7 @@ export default function DashboardPage() {
                                         type="number"
                                         min="0"
                                         placeholder="Min tasks"
+                                        value={filters.taskCount.min ?? ""}
                                         onChange={(e) => 
                                             setFilters((prev) => ({
                                                 ...prev, 
@@ -414,6 +438,7 @@ export default function DashboardPage() {
                                         type="number"
                                         min="0"
                                         placeholder="Max tasks"
+                                        value={filters.taskCount.max ?? ""}
                                         onChange={(e) => 
                                             setFilters((prev) => ({
                                                 ...prev, 
