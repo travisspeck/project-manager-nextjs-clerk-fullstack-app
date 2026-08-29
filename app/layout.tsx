@@ -3,7 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import {ClerkLoaded, ClerkLoading, ClerkProvider} from "@clerk/nextjs";
 import "./globals.css";
 import SupabaseProvider from "@/lib/supabase/SupabaseProvider";
-import { Loader2 } from "lucide-react";
 import { Providers } from "./providers";
 
 const geistSans = Geist({
