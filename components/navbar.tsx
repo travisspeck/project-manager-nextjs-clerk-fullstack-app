@@ -1,6 +1,15 @@
 "use client";
 
-import { SignOutButton, SignInButton, SignUpButton, UserButton, useUser } from "@clerk/nextjs";
+import { 
+    SignOutButton, 
+    SignInButton, 
+    SignUpButton, 
+    UserButton, 
+    useUser,
+    SignedIn,
+    SignedOut,
+    Show
+} from "@clerk/nextjs";
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,6 +21,7 @@ import { Button } from "./ui/button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Badge } from "./ui/badge";
+import { ThemeToggle } from "./theme-toggle";
 
 interface Props {
     boardTitle?: string;
@@ -35,18 +45,20 @@ export default function Navbar({
 
     if (isDashboardPage) {
         return (
-            <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
+            <header className="border-b bg-white/10 backdrop-blur-sm sticky top-0 z-50">
                 <div className="container mx-auto px-4 py-3 sm:py-4 flex items-center justify-between">
                     <div className="flex items-center space-x-2">
                         <Kanban className="h-6 w-6 sm:h-8 sm:w-8 text-blue-600" />
-                        <span className="text-xl sm:text-2xl font-bold text-gray-900">
+                        <span className="text-xl sm:text-2xl font-bold dark:text-white text-gray-900">
                             Project Manager
                         </span>
                     </div>
 
-                    <div className="flex items-center space-x-2 sm:space-x-4">
+                    <div className="flex items-center justify-center space-x-2 sm:space-x-4">
                         <UserButton />
+                        <ThemeToggle />
                     </div>
+
                 </div>
             </header>
         )
@@ -54,13 +66,13 @@ export default function Navbar({
 
     if (isBoardPage) {
         return (
-            <header className="bg-white border-b sticky top-0 z-50">
+            <header className="bg-white/10 border-b sticky top-0 z-50">
                 <div className="container mx-auto px-4 py-3 sm:py-4">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2 sm:space-x-4 min-w-0">
                             <Link 
                                 href="/dashboard"
-                                className="flex items-center space-x-1 sm:space-x-2 text-gray-600 hover:text-gray-900 flex-shrink-0"
+                                className="flex items-center space-x-1 sm:space-x-2 dark:text-white text-gray-600 hover:text-gray-900 flex-shrink-0"
                             >
                                 <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
                                 <span className="hidden sm:inline">Back to dashboard</span>
@@ -70,7 +82,7 @@ export default function Navbar({
                             <div className="flex items-center space-x-1 sm:space-x-2 min-w-0">
                                 <Kanban className="text-blue-600" />
                                 <div className="items-center space-x-1 sm:space-x-2 min-w-0">
-                                    <span className="text-lg font-bold text-gray-900 truncate">
+                                    <span className="text-lg font-bold dark:text-white text-gray-900 truncate">
                                         {boardTitle}
                                     </span>
                                     {onEditBoard && (
@@ -108,6 +120,7 @@ export default function Navbar({
                                     )}
                                 </Button>
                                 )}
+                                <ThemeToggle />
                         </div>
                     </div>
                 </div>
@@ -116,17 +129,18 @@ export default function Navbar({
     }
 
     return (
-        <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50">
+        <header className="border-b bg-white/10 backdrop-blur-sm sticky top-0 z-50">
             <div className="container mx-auto px-4 py-3 sm:py-4 flex items-center justify-between">
                 <div className="flex items-center space-x-2">
                     <Kanban className="h-6 w-6 sm:h-8 sm:w-8 text-blue-600" />
-                    <span className="text-xl sm:text-2xl font-bold text-gray-900">
+                    <span className="text-xl sm:text-2xl font-bold dark:text-white-0 text-gray-900">
                         Project Manager
                     </span>
                 </div>
 
                 <div className="flex items-center space-x-2 sm:space-x-4">
-                    {isSignedIn ? (
+
+                    {/* {isSignedIn ? (
                         <div className="flex flex-col sm:flex-row items-end sm:items-center space-y-1 sm:space-y-0 sm:space-x-4">
                             <span className="text-xs sm:text-sm text-gray-600 hidden sm:block">
                                 Welcome, {user.firstName ?? user.emailAddresses[0].emailAddress}
@@ -163,9 +177,52 @@ export default function Navbar({
                                 </Button>
                             </SignUpButton>
                         </div>
-                    )}
+                    )} */}
+
+                    <Show
+                        when="signed-in"
+                        fallback={
+                            <div>
+                                <SignInButton>
+                                    <Button variant="ghost" size="sm" className="text-xs sm:text-sm">
+                                        Sign In
+                                    </Button>
+                                </SignInButton>
+                                <SignUpButton>
+                                    <Button size="sm" className="text-xs sm:text-sm">
+                                        Sign Up
+                                    </Button>
+                                </SignUpButton>
+                            </div>
+                        }
+                    >
+                        <div className="flex flex-col sm:flex-row items-end sm:items-center space-y-1 sm:space-y-0 sm:space-x-4">
+                            <span className="text-xs sm:text-sm text-gray-600 hidden sm:block">
+                                {/* Welcome, {user?.firstName ?? user?.emailAddresses[0]?.emailAddress} */}
+                            </span>
+                            <Link href="/dashboard">
+                                <Button size="sm" className="text-xs sm:text-sm">
+                                    Go to Dashboard <ArrowRight />
+                                </Button>
+                            </Link>
+                            <SignOutButton>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-xs sm:text-sm"
+                                >
+                                    Sign Out
+                                </Button>
+                            </SignOutButton>
+                        </div>
+                    </Show>
+
+                    <div>
+                        <ThemeToggle />
+                    </div>
                 </div>
             </div>
         </header>
     );
 }
+

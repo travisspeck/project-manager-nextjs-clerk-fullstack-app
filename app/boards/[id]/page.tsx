@@ -99,15 +99,16 @@ export function DroppableColumn({
                 }`}
         >
             <div
-                className={`bg-white rounded-lg shadow-sm border flex flex-col ${isCurrentlyOver ? "ring-2 ring-blue-300" : ""
+                className={`dark:bg-black bg-white rounded-lg shadow-sm border flex flex-col ${isCurrentlyOver ? "ring-2 ring-blue-300" : ""
                     }`}
             >
                 {/* Column Header */}
                 <div className="p-3 sm:p-4 border-b">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2 min-w-0">
-                            <h3 className="font-semibold text-gray-900 text-sm sm:text-base truncate">
-                                {column.title}</h3>
+                            <h3 className="font-semibold dark:text-white text-gray-900 text-sm sm:text-base truncate">
+                                {column.title}
+                            </h3>
                             <Badge variant="secondary" className="text-xs flex-shrink-0">
                                 {column.tasks.length}
                             </Badge>
@@ -132,7 +133,7 @@ export function DroppableColumn({
                         <DialogTrigger
                             className={buttonVariants({
                                 variant: "ghost",
-                                className: "w-full mt-3 text-gray-500 hover:text-gray-700 flex"
+                                className: "w-full mt-3 dark:text-white dark:hover:text-white-700 text-gray-500 hover:text-gray-700 flex"
                             })}
                         >
                             <Plus />
@@ -251,7 +252,7 @@ function SortableTask({ task, onEditTask }: { task: Task, onEditTask: (task: Tas
                         {/* Task Header */}
                         <div className="flex items-center justify-between">
                             <div className="flex items-center">
-                                <h4 className="font-medium text-gray-900 text-sm leading-tight flex-1 min-w-0 pr-2">
+                                <h4 className="font-medium dark:text-white text-gray-900 text-sm leading-tight flex-1 min-w-0 pr-2">
                                     {task.title}
                                 </h4>
                             </div>
@@ -266,9 +267,11 @@ function SortableTask({ task, onEditTask }: { task: Task, onEditTask: (task: Tas
                         </div>
 
                         {/* Task Description */}
-                        <p className="text-xs text-gray-600 line-clamp-2">
-                            {task.description || "No description."}
-                        </p>
+                        {task.description && task.description.trim() !== "" && (
+                            <p className="text-xs text-gray-600 line-clamp-2">
+                                {task.description || "No description."}
+                            </p>
+                        )}
 
                         {/* Task Meta */}
                         <div className="flex items-center justify-between">
@@ -320,15 +323,17 @@ function TaskOverlay({ task }: { task: Task }) {
                     {/* Task Header */}
                     <div className="flex items-center justify-between">
                         <div className="flex items-center">
-                            <h4 className="font-medium text-gray-900 text-sm leading-tight flex-1 min-w-0 pr-2 py-1">{task.title}</h4>
+                            <h4 className="font-medium dark:text-white text-gray-900 text-sm leading-tight flex-1 min-w-0 pr-2 py-1">{task.title}</h4>
                         </div>
                         <div className={`w-2 h-2 rounded-full flex-shrink-0 ${getPriorityColor(task.priority)}`}></div>
                     </div>
 
                     {/* Task Description */}
-                    <p className="text-xs text-gray-600 line-clamp-2">
-                        {task.description || "No description."}
-                    </p>
+                    {task.description && task.description.trim() !== "" && (
+                        <p className="text-xs text-gray-600 line-clamp-2">
+                            {task.description || "No description."}
+                        </p>
+                    )}
 
                     {/* Task Meta */}
                     <div className="flex items-center justify-between">
@@ -475,7 +480,7 @@ export default function BoardPage() {
 
                 if (onSuccess) onSuccess();
 
-                e.currentTarget.reset();
+                // e.currentTarget.reset();
             } catch (err) {
                 console.error("Failed to create task:", err);
             }
@@ -949,7 +954,7 @@ export default function BoardPage() {
 
     return (
         <>
-            <div className="min-h-screen bg-gray-50">
+            <div className="min-h-screen dark:bg-black bg-gray-50">
                 <Navbar
                     boardTitle={board?.title}
                     onEditBoard={() => {

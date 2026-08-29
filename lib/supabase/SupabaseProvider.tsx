@@ -34,7 +34,7 @@ export default function SupabaseProvider({
 
     setSupabase(client);
     setIsLoaded(true);
-  }, [session]);
+  }, [session?.id]);
 
   return (
     <Context.Provider value={{ supabase, isLoaded }}>
