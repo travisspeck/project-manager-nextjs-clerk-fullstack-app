@@ -10,9 +10,6 @@ import {
 import { useEffect, useState } from "react";
 import { Board, Column, ColumnWithTasks, Task } from "../supabase/models";
 import { useSupabase } from "../supabase/SupabaseProvider";
-import { hasNullItemLabel } from "@base-ui/react/internals/resolveValueLabel";
-import { createReactServerErrorHandler } from "next/dist/server/app-render/create-error-handler";
-import { userAgent } from "next/server";
 
 export function useBoards() {
     const { user } = useUser();
