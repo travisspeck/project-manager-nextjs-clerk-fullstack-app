@@ -13,7 +13,7 @@ import { Board, ColumnWithTasks, Task } from "@/lib/supabase/models";
 import { useUser } from "@clerk/nextjs";
 import { ChartColumn, Filter, Grid3x3, Kanban, List, Loader2, Plus, Rocket, Search } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { redirect, useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function DashboardPage() {
@@ -121,6 +121,10 @@ export default function DashboardPage() {
         );
     }
 
+    if (!user) {
+        redirect("/");
+    }
+
     return (
         <div className="min-h-screen">
             <Navbar />
@@ -148,7 +152,7 @@ export default function DashboardPage() {
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="text-xs sm:text-sm font-medium text-gray-600">Total Boards</p>
-                                    <p className="text-xl sm:text-2xl font-bold text-gray-900">{boards.length}</p>
+                                    <p className="text-xl sm:text-2xl font-bold">{boards.length}</p>
                                 </div>
                                 <div className="h-10 w-10 sm:h-12 sm:w-12 bg-blue-100 rounded-lg flex items-center justify-center">
                                     <Kanban className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600" />
@@ -161,7 +165,7 @@ export default function DashboardPage() {
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="text-xs sm:text-sm font-medium text-gray-600">Active Projects</p>
-                                    <p className="text-xl sm:text-2xl font-bold text-gray-900">{boards.length}</p>
+                                    <p className="text-xl sm:text-2xl font-bold">{boards.length}</p>
                                 </div>
                                 <div className="h-10 w-10 sm:h-12 sm:w-12 bg-green-100 rounded-lg flex items-center justify-center">
                                     <Rocket className="h-5 w-5 sm:h-6 sm:w-6 text-green-600" />
@@ -174,7 +178,7 @@ export default function DashboardPage() {
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="text-xs sm:text-sm font-medium text-gray-600">Recent Activity</p>
-                                    <p className="text-xl sm:text-2xl font-bold text-gray-900">
+                                    <p className="text-xl sm:text-2xl font-bold">
                                         {boards.filter((board) =>{
                                             const updatedAt = new Date(board.updated_at);
                                             const oneWeekAgo = new Date();
@@ -194,7 +198,7 @@ export default function DashboardPage() {
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="text-xs sm:text-sm font-medium text-gray-600">Total Tasks</p>
-                                    <p className="text-xl sm:text-2xl font-bold text-gray-900">{totalTaskCount}</p>
+                                    <p className="text-xl sm:text-2xl font-bold">{totalTaskCount}</p>
                                 </div>
                                 <div className="h-10 w-10 sm:h-12 sm:w-12 bg-blue-100 rounded-lg flex items-center justify-center">
                                     <Kanban className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600" />
@@ -208,14 +212,14 @@ export default function DashboardPage() {
                 <div className="mb-6 sm:mb-8">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 sm:mb-6 space-y-4 sm:space-y-0">
                         <div>
-                            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Your Boards</h2>
+                            <h2 className="text-xl sm:text-2xl font-bold">Your Boards</h2>
                             <p className="text-gray-600">Manage your projects and tasks</p>
                             {isFreeUser && (
                                 <p className="text-sm text-gray-500 mt-1">Free plan: {boards.length}/3 used</p>
                             )}
                         </div>
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center space-y-2 sm:space-y-0 sm:space-x-4">
-                            <div className="flex items-center space-x-2 rounded bg-white border p-1">
+                            <div className="flex items-center space-x-2 rounded border p-1">
                                 <Button
                                     variant={viewMode === "grid" ? "default" : "ghost"}
                                     size="sm"

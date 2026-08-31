@@ -1,6 +1,5 @@
-"use client";
-
 import { SignInButton, SignUpButton, useUser } from "@clerk/nextjs";
+import { auth } from "@clerk/nextjs/server";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -19,8 +18,10 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/navbar";
 
-export default function HomePage() {
-  const { isSignedIn, user } = useUser();
+export default async function HomePage() {
+  // const { isSignedIn, user } = useUser();
+  const { userId } = await auth(); 
+  const isSignedIn = !!userId;
 
   const features = [
     {
