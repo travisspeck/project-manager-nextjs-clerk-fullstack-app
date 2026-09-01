@@ -125,6 +125,12 @@ export default function DashboardPage() {
         redirect("/");
     }
 
+    const isNewBoard = (createdAtString: string) => {
+        const createdDate = new Date(createdAtString).getTime();
+        const sevenDaysInMs = 7 * 24 * 60 * 60 * 1000;
+        return Date.now() - createdDate < sevenDaysInMs;
+    };
+
     return (
         <div className="min-h-screen">
             <Navbar />
@@ -275,7 +281,10 @@ export default function DashboardPage() {
                                         <CardHeader className="pb-3">
                                             <div className="flex items-center justify-between">
                                                 <div className={`w-4 h-4 ${board.color} rounded`}></div>
-                                                <Badge className="text-xs" variant="secondary">New</Badge>
+                                                {/* <Badge className="text-xs" variant="secondary">New</Badge> */}
+                                                {isNewBoard(board.created_at) && (
+                                                    <Badge className="text-xs" variant="secondary">New</Badge>
+                                                )}
                                             </div>
                                         </CardHeader>
                                         <CardContent className="p-4 sm:p-6">

@@ -46,14 +46,38 @@ export const boardService = {
 
         return data;
     },
+    // async updateBoard(
+    //     supabase: SupabaseClient,
+    //     boardId: string,
+    //     updates: Partial<Board>
+    // ): Promise<Board> {
+    //     const { data, error } = await supabase
+    //         .from("boards")
+    //         .update({ ...updates, updated_at: new Date().toISOString() })
+    //         .eq("id", boardId)
+    //         .select()
+    //         .single();
+
+    //     if (error) throw error;
+    //     return data;
+    // },
     async updateBoard(
         supabase: SupabaseClient,
         boardId: string,
         updates: Partial<Board>
     ): Promise<Board> {
+
+        const payload: any = {
+            updated_at: new Date().toISOString()
+        };
+
+        if (updates.title !== undefined) payload.title = updates.title;
+        if (updates.description !== undefined) payload.description = updates.description;
+        if (updates.color !== undefined) payload.color = updates.color;
+
         const { data, error } = await supabase
             .from("boards")
-            .update({ ...updates, updated_at: new Date().toISOString() })
+            .update(payload)
             .eq("id", boardId)
             .select()
             .single();
@@ -146,7 +170,6 @@ export const taskService = {
         taskId: string,
         updates: Partial<Task>
     ): Promise<Task> {
-        // Strip out the nested relation object if it exists
         const { columns, ...pureUpdates } = updates as any;
 
         const { data, error } = await supabase
@@ -164,23 +187,40 @@ export const taskService = {
     },
 
     async moveTask(
-        supabase: SupabaseClient,
-        taskId: string,
-        newCloumnId: string,
-        newOrder: number,
+        supabase: SupabaseClient, 
+        taskId: string, 
+        newColumnId: string, 
+        newOrder: number
     ) {
-        const { data, error } = await supabase
+        // 1. Fetch ALL current tasks in the target column sorted by current order
+        const { data: tasks, error: fetchError } = await supabase
             .from("tasks")
-            .update({ 
-                column_id: newCloumnId, 
-                sort_order: newOrder, 
-                // updated_at: new Date().toISOString(),
-             })
-            .eq("id", taskId);
+            .select("id, sort_order")
+            .eq("column_id", Number(newColumnId))
+            .order("sort_order", { ascending: true });
 
-        if (error) throw error;
-        return data;
-    },
+        if (fetchError) throw fetchError;
+
+        // 2. Filter out the dragging task if it already lived in this column
+        const cleanTasks = (tasks || []).filter(t => String(t.id) !== String(taskId));
+
+        // 3. Inject our moving task right into its precise target array position
+        cleanTasks.splice(newOrder, 0, { id: taskId, sort_order: newOrder });
+
+        // 4. Batch-save the newly recalculated continuous positions back into your Supabase database
+        const updates = cleanTasks.map((task, idx) => 
+            supabase
+                .from("tasks")
+                .update({ 
+                    column_id: Number(newColumnId), 
+                    sort_order: idx // Enforces sequential numbers: 0, 1, 2, 3...
+                })
+                .eq("id", Number(task.id))
+        );
+
+        // Run updates simultaneously
+        await Promise.all(updates);
+    }
 };
 
 export const boardDataService = {
@@ -197,10 +237,21 @@ export const boardDataService = {
 
         const tasks = await taskService.getTasksByBoard(supabase, boardId);
 
-        const columnsWithTasks = columns.map((column) => ({
-            ...column,
-            tasks: tasks.filter((task) => task.column_id === column.id)
-        }))
+        // 1. Sort columns by sort_order ascending
+        const sortedColumns = [...columns].sort((a, b) => a.sort_order - b.sort_order);
+
+        // 2. Map through columns and sort their individual filtered tasks array
+        const columnsWithTasks = sortedColumns.map((column) => {
+            const filteredTasks = tasks
+                .filter((task) => task.column_id === column.id)
+                // 🚨 CRUCIAL FIX: Sort tasks by sort_order ascending
+                .sort((a, b) => a.sort_order - b.sort_order);
+
+            return {
+                ...column,
+                tasks: filteredTasks
+            };
+        });
 
         return {
             board,

@@ -351,6 +351,10 @@ export function useBoard(boardId: string) {
     const lastFetchedId = useRef<string | null>(null);
 
     useEffect(() => {
+        if (boardId && lastFetchedId.current !== boardId) {
+            setLoading(true);
+        }
+
         if (isLoadingAuth || !supabase || !boardId) return;
         
         // Prevent multi-firing if we've already fetched this boardId
@@ -364,7 +368,6 @@ export function useBoard(boardId: string) {
         if (!boardId || !supabase) return;
 
         try {
-            setLoading(true);
             setError(null);
             const data = await boardDataService.getBoardWithColumns(supabase, boardId);
             setBoard(data?.board ?? null);
@@ -385,6 +388,16 @@ export function useBoard(boardId: string) {
             setBoard(updatedBoard);
             return updatedBoard;
         } catch (err) {
+            if (err && typeof err === 'object') {
+                const sbError = err as any;
+                console.error("Supabase Error Code:", sbError.code);
+                console.error("Supabase Error Message:", sbError.message);
+                console.error("Supabase Error Details:", sbError.details);
+                console.error("Supabase Error Hint:", sbError.hint);
+            } else {
+                console.error("Failed to update the board in database:", err);
+            }
+
             setError(err instanceof Error ? err.message : "Failed to update the board.");
         }
     }

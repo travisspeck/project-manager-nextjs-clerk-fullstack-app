@@ -441,8 +441,8 @@ export default function BoardPage() {
                 color: newColor || board.color,
             });
             setIsEditingTitle(false);
-        } catch {
-
+        } catch (err) {
+            console.error("Form submit failed to update board:", err);
         }
     }
 

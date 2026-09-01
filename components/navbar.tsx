@@ -120,6 +120,7 @@ export default function Navbar({
                                     )}
                                 </Button>
                                 )}
+                                <UserButton />
                                 <ThemeToggle />
                         </div>
                     </div>
@@ -205,7 +206,7 @@ export default function Navbar({
                                     Go to Dashboard <ArrowRight />
                                 </Button>
                             </Link>
-                            <SignOutButton>
+                            {/* <SignOutButton>
                                 <Button
                                     variant="ghost"
                                     size="sm"
@@ -213,7 +214,8 @@ export default function Navbar({
                                 >
                                     Sign Out
                                 </Button>
-                            </SignOutButton>
+                            </SignOutButton> */}
+                            <UserButton />
                         </div>
                     </Show>
 
