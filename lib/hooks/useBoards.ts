@@ -270,6 +270,7 @@ import { useUser } from "@clerk/nextjs";
 import {
   boardDataService,
   boardService,
+  checklistService,
   columnService,
   taskService,
 } from "../services";
@@ -287,17 +288,6 @@ export function useBoards() {
     // Safety lock tracker to prevent recursive re-fetches
     const hasFetched = useRef(false);
 
-    useEffect(() => {
-        // Strict guard clause: Bail out if anything is missing or loading
-        if (isLoadingAuth || !supabase || !user) return;
-        
-        // Ensure this only triggers exactly ONCE per session lifecycle
-        if (hasFetched.current) return;
-        hasFetched.current = true;
-
-        loadBoards();
-    }, [user, supabase, isLoadingAuth]);
-
     async function loadBoards() {
         if (!user || !supabase) return;
 
@@ -314,6 +304,17 @@ export function useBoards() {
             setLoading(false);
         }
     }
+
+    useEffect(() => {
+        // Strict guard clause: Bail out if anything is missing or loading
+        if (isLoadingAuth || !supabase || !user) return;
+        
+        // Ensure this only triggers exactly ONCE per session lifecycle
+        if (hasFetched.current) return;
+        hasFetched.current = true;
+
+        void loadBoards();
+    }, [user, supabase, isLoadingAuth]);
 
     async function createBoard(boardData: {
         title: string,
@@ -350,22 +351,8 @@ export function useBoard(boardId: string) {
     // Safety lock tracker per unique boardId
     const lastFetchedId = useRef<string | null>(null);
 
-    useEffect(() => {
-        if (boardId && lastFetchedId.current !== boardId) {
-            setLoading(true);
-        }
-
-        if (isLoadingAuth || !supabase || !boardId) return;
-        
-        // Prevent multi-firing if we've already fetched this boardId
-        if (lastFetchedId.current === boardId) return;
-        lastFetchedId.current = boardId;
-
-        loadBoard();
-    }, [boardId, supabase, isLoadingAuth]);
-
     async function loadBoard() {
-        if (!boardId || !supabase) return;
+        if (!boardId || !supabase || !user) return;
 
         try {
             setError(null);
@@ -381,6 +368,20 @@ export function useBoard(boardId: string) {
         }
     }
 
+    useEffect(() => {
+        if (boardId && lastFetchedId.current !== boardId) {
+            setLoading(true);
+        }
+
+        if (isLoadingAuth || !supabase || !boardId || !user) return;
+        
+        // Prevent multi-firing if we've already fetched this boardId
+        if (lastFetchedId.current === boardId) return;
+        lastFetchedId.current = boardId;
+
+        void loadBoard();
+    }, [boardId, supabase, isLoadingAuth, user]);
+
     async function updateBoard(targetId: string, updates: Partial<Board>) {
         if (!supabase) return;
         try {
@@ -388,8 +389,14 @@ export function useBoard(boardId: string) {
             setBoard(updatedBoard);
             return updatedBoard;
         } catch (err) {
-            if (err && typeof err === 'object') {
-                const sbError = err as any;
+            const sbError = err as {
+                code?: string;
+                message?: string;
+                details?: string;
+                hint?: string;
+            } | null;
+
+            if (sbError) {
                 console.error("Supabase Error Code:", sbError.code);
                 console.error("Supabase Error Message:", sbError.message);
                 console.error("Supabase Error Details:", sbError.details);
@@ -442,7 +449,11 @@ export function useBoard(boardId: string) {
             setColumns((prevColumns) =>
                 prevColumns.map((col) => ({
                     ...col,
-                    tasks: col.tasks.map((t) => (t.id === taskId ? updatedTask : t)),
+                    tasks: col.tasks.map((t) =>
+                        t.id === taskId
+                            ? { ...t, ...updatedTask, checklist: t.checklist ?? updatedTask.checklist }
+                            : t
+                    ),
                 }))
             );
             return updatedTask;
@@ -508,6 +519,86 @@ export function useBoard(boardId: string) {
         }
     }
 
+    async function addChecklistItem(taskId: string, title: string) {
+        if (!supabase) return;
+        try {
+            const currentTask = columns
+                .flatMap((col) => col.tasks)
+                .find((task) => String(task.id) === String(taskId));
+
+            const currentLength = currentTask?.checklist?.length || 0;
+            const newItem = await checklistService.addChecklistItem(supabase, taskId, title, currentLength);
+
+            setColumns((prev) => {
+                let parentColumnId = "";
+                for (const col of prev) {
+                    const foundTask = col.tasks.find((task) => String(task.id) === String(taskId));
+                    if (foundTask) {
+                        parentColumnId = col.id;
+                        break;
+                    }
+                }
+
+                if (!parentColumnId) {
+                    return prev;
+                }
+
+                return prev.map((col) =>
+                    col.id !== parentColumnId
+                        ? col
+                        : {
+                            ...col,
+                            tasks: col.tasks.map((task) =>
+                                String(task.id) === String(taskId)
+                                    ? { ...task, checklist: [...(task.checklist || []), newItem] }
+                                    : task
+                            ),
+                        }
+                );
+            });
+
+            return newItem;
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Failed to add checklist item.");
+        }
+    }
+
+    async function toggleChecklistItem(taskId: string, itemId: string, isCompleted: boolean) {
+        if (!supabase) return;
+        try {
+            const updatedItem = await checklistService.updateChecklistItem(supabase, itemId, { is_completed: isCompleted });
+
+            setColumns(prev => prev.map(col => ({
+                ...col,
+                tasks: col.tasks.map(t => t.id !== taskId ? t : {
+                    ...t,
+                    checklist: (t.checklist || []).map(item => String(item.id) === String(itemId) ? updatedItem : item)
+                })
+            })));
+            return updatedItem;
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Failed to toggle checklist item.");
+        }
+    }
+
+    async function updateChecklistItem(taskId: string, itemId: string, updates: Partial<{ title: string; is_completed: boolean }>) {
+        if (!supabase) return;
+        try {
+            const updatedItem = await checklistService.updateChecklistItem(supabase, itemId, updates);
+
+            setColumns(prev => prev.map(col => ({
+                ...col,
+                tasks: col.tasks.map(t => t.id !== taskId ? t : {
+                    ...t,
+                    checklist: (t.checklist || []).map(item => String(item.id) === String(itemId) ? updatedItem : item)
+                })
+            })));
+            return updatedItem;
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Failed to update checklist item.");
+        }
+    }
+
     return {
         board,
         columns,
@@ -520,5 +611,8 @@ export function useBoard(boardId: string) {
         createColumn,
         updateColumn,
         updateTask,
+        addChecklistItem,
+        toggleChecklistItem,
+        updateChecklistItem
     };
 }

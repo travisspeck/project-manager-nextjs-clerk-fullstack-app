@@ -92,8 +92,6 @@ export default function SupabaseProvider({
         const currentSession = sessionRef.current;
         if (!currentSession) return null;
         try {
-          // REMOVED { template: "supabase" } HERE:
-          // Native integration reads the plain default session token automatically.
           return await currentSession.getToken() ?? null;
         } catch (e) {
           console.error("Clerk token retrieval failed:", e);
@@ -101,7 +99,7 @@ export default function SupabaseProvider({
         }
       },
     });
-  }, []); // Empty array guarantees instance stability across the entire app lifetime
+  }, []);
 
 
   return (

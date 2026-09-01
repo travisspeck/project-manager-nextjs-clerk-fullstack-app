@@ -25,9 +25,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useBoard } from "@/lib/hooks/useBoards";
 import { Column, ColumnWithTasks, Task } from "@/lib/supabase/models";
-import { Calendar, MoreHorizontal, Plus, Pointer, User } from "lucide-react";
+import { Calendar, Check, ListTodo, MoreHorizontal, Plus, Pointer, User } from "lucide-react";
 import { useParams } from "next/navigation";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
     CollisionDetection,
     DndContext,
@@ -58,12 +58,24 @@ export function DroppableColumn({
     onCreateTask,
     onEditColumn,
     onEditTask,
+    newTaskChecklistItems,
+    newTaskChecklistInput,
+    setNewTaskChecklistInput,
+    addChecklistItemToTaskDraft,
+    isChecklistInputOpen,
+    setIsChecklistInputOpen,
 }: {
     column: ColumnWithTasks;
     children: React.ReactNode;
-    onCreateTask: (taskData: any) => Promise<void>;
+    onCreateTask: (event: React.FormEvent<HTMLFormElement>, onSuccess?: () => void) => Promise<void>;
     onEditColumn: (column: ColumnWithTasks) => void;
     onEditTask: (task: Task) => void;
+    newTaskChecklistItems: string[];
+    newTaskChecklistInput: string;
+    setNewTaskChecklistInput: React.Dispatch<React.SetStateAction<string>>;
+    addChecklistItemToTaskDraft: () => void;
+    isChecklistInputOpen: boolean;
+    setIsChecklistInputOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
 
     // const { setNodeRef, isOver } = useDroppable({ id: `column-${column.id}`  });
@@ -129,7 +141,16 @@ export function DroppableColumn({
                     {children}
 
                     {/* Add task dialog */}
-                    <Dialog open={isAddingTask} onOpenChange={setIsAddingTask}>
+                    <Dialog
+                        open={isAddingTask}
+                        onOpenChange={(nextOpen) => {
+                            setIsAddingTask(nextOpen);
+                            if (!nextOpen) {
+                                setIsChecklistInputOpen(false);
+                                setNewTaskChecklistInput("");
+                            }
+                        }}
+                    >
                         <DialogTrigger
                             className={buttonVariants({
                                 variant: "ghost",
@@ -147,7 +168,10 @@ export function DroppableColumn({
                                 </p>
                             </DialogHeader>
 
-                            <form className="space-y-4" onSubmit={onCreateTask}>
+                            <form
+                                className="space-y-4"
+                                onSubmit={(event) => onCreateTask(event, () => setIsAddingTask(false))}
+                            >
                                 <div className="space-y-2">
                                     <Label>Title *</Label>
                                     <Input
@@ -165,6 +189,70 @@ export function DroppableColumn({
                                         placeholder="Enter task description"
                                         rows={3}
                                     />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Checklist</Label>
+                                    <div className="space-y-2 p-0">
+                                        {newTaskChecklistItems.map((item, index) => (
+                                            <div key={`${item}-${index}`} className="flex items-center gap-2 text-sm text-gray-700">
+                                                <span className="h-2 w-2 rounded-full bg-blue-500" />
+                                                <span>{item}</span>
+                                            </div>
+                                        ))}
+                                        {!isChecklistInputOpen ? (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                className="justify-start px-3 text-left text-sm w-auto"
+                                                onClick={() => setIsChecklistInputOpen(true)}
+                                            >
+                                                Add an item
+                                            </Button>
+                                        ) : (
+                                            <div className="space-y-2">
+                                                <Input
+                                                    value={newTaskChecklistInput}
+                                                    onChange={(event) => setNewTaskChecklistInput(event.target.value)}
+                                                    onKeyDown={(event) => {
+                                                        if (event.key === "Enter") {
+                                                            event.preventDefault();
+                                                            event.stopPropagation();
+                                                            const trimmed = newTaskChecklistInput.trim();
+                                                            if (!trimmed) return;
+                                                            addChecklistItemToTaskDraft();
+                                                            setIsChecklistInputOpen(false);
+                                                        }
+                                                    }}
+                                                    placeholder="Add checklist item"
+                                                    className="h-9 w-full"
+                                                    autoFocus
+                                                />
+                                                <div className="flex items-center justify-start gap-2">
+                                                    <Button
+                                                        type="button"
+                                                        className="h-9 w-auto"
+                                                        onClick={() => {
+                                                            addChecklistItemToTaskDraft();
+                                                            setIsChecklistInputOpen(false);
+                                                        }}
+                                                    >
+                                                        Add
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        className="h-9 w-auto"
+                                                        onClick={() => {
+                                                            setNewTaskChecklistInput("");
+                                                            setIsChecklistInputOpen(false);
+                                                        }}
+                                                    >
+                                                        Cancel
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                                 <div className="space-y-2">
                                     <Label>Assignee</Label>
@@ -210,7 +298,13 @@ export function DroppableColumn({
     );
 }
 
-function SortableTask({ task, onEditTask }: { task: Task, onEditTask: (task: Task) => void; }) {
+function SortableTask({
+    task,
+    onEditTask,
+}: {
+    task: Task,
+    onEditTask: (task: Task) => void;
+}) {
 
     const {
         attributes,
@@ -239,17 +333,16 @@ function SortableTask({ task, onEditTask }: { task: Task, onEditTask: (task: Tas
                 return "bg-yellow-500";
         }
     }
+
+    const checklistTotal = task.checklist?.length ?? 0;
+    const checkedChecklistCount = task.checklist?.filter((item) => Boolean(item.is_completed)).length ?? 0;
+    const hasChecklist = checklistTotal > 0;
+
     return (
         <div ref={setNodeRef} style={styles} {...listeners} {...attributes}>
             <Card className="cursor-pointer hover:shadow-md transition-shadow">
                 <CardContent className="p-3 sm:p-4">
                     <div className="space-y-2 sm:space-y-3">
-                        {/* Task Header */}
-                        {/* <div className="flex items-start justify-between">
-                            <h4 className="font-medium text-gray-900 text-sm leading-tight flex-1 min-w-0 pr-2">{task.title}</h4>
-                        </div> */}
-
-                        {/* Task Header */}
                         <div className="flex items-center justify-between">
                             <div className="flex items-center">
                                 <h4 className="font-medium dark:text-white text-gray-900 text-sm leading-tight flex-1 min-w-0 pr-2">
@@ -266,16 +359,14 @@ function SortableTask({ task, onEditTask }: { task: Task, onEditTask: (task: Tas
                             </Button>
                         </div>
 
-                        {/* Task Description */}
                         {task.description && task.description.trim() !== "" && (
                             <p className="text-xs text-gray-600 line-clamp-2">
                                 {task.description || "No description."}
                             </p>
                         )}
 
-                        {/* Task Meta */}
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center space-x-1 sm:space-x-2 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center space-x-1 sm:space-x-2 min-w-0 flex-wrap">
                                 {task.assignee && (
                                     <div className="flex items-center space-x-1 text-xs text-gray-500">
                                         <User className="h-3 w-3" />
@@ -286,6 +377,12 @@ function SortableTask({ task, onEditTask }: { task: Task, onEditTask: (task: Tas
                                     <div className="flex items-center space-x-1 text-xs text-gray-500">
                                         <Calendar className="h-3 w-3" />
                                         <span className="truncate">{task.due_date}</span>
+                                    </div>
+                                )}
+                                {hasChecklist && (
+                                    <div className="flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                                        <ListTodo className="h-3 w-3" />
+                                        <span>{checkedChecklistCount}/{checklistTotal}</span>
                                     </div>
                                 )}
                             </div>
@@ -311,6 +408,11 @@ function TaskOverlay({ task }: { task: Task }) {
                 return "bg-yellow-500";
         }
     }
+
+    const checklistTotal = task.checklist?.length ?? 0;
+    const checkedChecklistCount = task.checklist?.filter((item) => Boolean(item.is_completed)).length ?? 0;
+    const hasChecklist = checklistTotal > 0;
+
     return (
         <Card className="cursor-pointer hover:shadow-md transition-shadow">
             <CardContent className="p-3 sm:p-4">
@@ -336,8 +438,8 @@ function TaskOverlay({ task }: { task: Task }) {
                     )}
 
                     {/* Task Meta */}
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-1 sm:space-x-2 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center space-x-1 sm:space-x-2 min-w-0 flex-wrap">
                             {task.assignee && (
                                 <div className="flex items-center space-x-1 text-xs text-gray-500">
                                     <User className="h-3 w-3" />
@@ -348,6 +450,12 @@ function TaskOverlay({ task }: { task: Task }) {
                                 <div className="flex items-center space-x-1 text-xs text-gray-500">
                                     <Calendar className="h-3 w-3" />
                                     <span className="truncate">{task.due_date}</span>
+                                </div>
+                            )}
+                            {hasChecklist && (
+                                <div className="flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                                    <ListTodo className="h-3 w-3" />
+                                    <span>{checkedChecklistCount}/{checklistTotal}</span>
                                 </div>
                             )}
                         </div>
@@ -371,6 +479,9 @@ export default function BoardPage() {
         moveTask,
         updateColumn,
         updateTask,
+        addChecklistItem,
+        toggleChecklistItem,
+        updateChecklistItem,
     } = useBoard(id);
 
     const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -395,6 +506,13 @@ export default function BoardPage() {
     const [editingTaskAssignee, setEditingTaskAssignee] = useState("");
     const [editingTaskDueDate, setEditingTaskDueDate] = useState("");
     const [editingTaskPriority, setEditingTaskPriority] = useState<"low" | "medium" | "high">("medium");
+    const [newChecklistItemText, setNewChecklistItemText] = useState("");
+    const [newTaskChecklistItems, setNewTaskChecklistItems] = useState<string[]>([]);
+    const [newTaskChecklistInput, setNewTaskChecklistInput] = useState("");
+    const [isChecklistInputOpen, setIsChecklistInputOpen] = useState(false);
+    const [editingChecklistItemId, setEditingChecklistItemId] = useState<string | null>(null);
+    const [editingChecklistItemText, setEditingChecklistItemText] = useState("");
+    const addChecklistInputRef = useRef<HTMLInputElement | null>(null);
 
     const [editingTask, setEditingTask] = useState<Task | null>(null);
 
@@ -453,12 +571,12 @@ export default function BoardPage() {
         dueDate?: string;
         priority: "low" | "medium" | "high";
     }) {
-        const targetColumn = columns[0]
+        const targetColumn = columns[0];
         if (!targetColumn) {
-            throw new Error("No column available to add task")
+            throw new Error("No column available to add task");
         }
 
-        await createRealTask(targetColumn.id, taskData);
+        return await createRealTask(targetColumn.id, taskData);
     }
 
     async function handleCreateTask(e: React.FormEvent<HTMLFormElement>, onSuccess?: () => void) {
@@ -476,15 +594,22 @@ export default function BoardPage() {
 
         if (taskData.title && taskData.title.trim()) {
             try {
-                await createTask(taskData);
+                const createdTask = await createTask(taskData);
+
+                if (createdTask && newTaskChecklistItems.length > 0) {
+                    await Promise.all(
+                        newTaskChecklistItems.map((item) => addChecklistItem(createdTask.id, item))
+                    );
+                }
 
                 if (onSuccess) onSuccess();
-
-                // e.currentTarget.reset();
             } catch (err) {
                 console.error("Failed to create task:", err);
             }
             setIsAddingTask(false);
+            setIsChecklistInputOpen(false);
+            setNewTaskChecklistItems([]);
+            setNewTaskChecklistInput("");
         }
     }
 
@@ -517,19 +642,100 @@ export default function BoardPage() {
         setEditingTaskAssignee("");
         if (setEditingTaskDueDate) setEditingTaskDueDate("");
         setEditingTaskPriority("medium");
+        setIsChecklistInputOpen(false);
+        setNewChecklistItemText("");
         setIsEditingTask(false);
         setEditingTask(null);
     }
 
+    async function handleAddChecklistItem(taskId: string, title: string) {
+        const newItem = await addChecklistItem(taskId, title);
+
+        if (newItem && editingTask && editingTask.id === taskId) {
+            setEditingTask((prev) => {
+                if (!prev) return prev;
+                return {
+                    ...prev,
+                    checklist: [...(prev.checklist ?? []), newItem],
+                };
+            });
+        }
+    }
+
+    async function handleToggleChecklistItem(taskId: string, itemId: string, isCompleted: boolean) {
+        const updated = await toggleChecklistItem(taskId, itemId, isCompleted);
+
+        if (editingTask && editingTask.id === taskId) {
+            setEditingTask((prev) => {
+                if (!prev) return prev;
+                return {
+                    ...prev,
+                    checklist: (prev.checklist ?? []).map((item) =>
+                        String(item.id) === String(itemId)
+                            ? { ...item, is_completed: isCompleted }
+                            : item
+                    ),
+                };
+            });
+        }
+
+        return updated;
+    }
+
+    function focusAddChecklistInput() {
+        requestAnimationFrame(() => {
+            addChecklistInputRef.current?.focus();
+        });
+    }
+
+    async function handleEditChecklistItem(taskId: string, itemId: string, nextTitle: string) {
+        const trimmed = nextTitle.trim();
+        if (!trimmed) return;
+
+        const updated = await updateChecklistItem(taskId, itemId, { title: trimmed });
+
+        if (updated && editingTask && editingTask.id === taskId) {
+            setEditingTask((prev) => {
+                if (!prev) return prev;
+                return {
+                    ...prev,
+                    checklist: (prev.checklist ?? []).map((item) =>
+                        String(item.id) === String(itemId)
+                            ? { ...item, title: trimmed }
+                            : item
+                    ),
+                };
+            });
+        }
+
+        setEditingChecklistItemId(null);
+        setEditingChecklistItemText("");
+        focusAddChecklistInput();
+    }
+
+    function addChecklistItemToTaskDraft() {
+        const trimmed = newTaskChecklistInput.trim();
+        if (!trimmed) return;
+
+        setNewTaskChecklistItems((prev) => [...prev, trimmed]);
+        setNewTaskChecklistInput("");
+    }
+
     function handleEditTask(task: Task) {
+        const latestTask = columns
+            .flatMap((column) => column.tasks)
+            .find((currentTask) => String(currentTask.id) === String(task.id)) ?? task;
+
         setIsEditingTask(true);
-        setEditingTask(task);
-        setEditingTaskTitle(task.title);
-        setEditingTaskDescription(task.description || "");
-        setEditingTaskAssignee(task.assignee || "");
-        setEditingTaskPriority(task.priority || "medium");
-        if (task.due_date) {
-            const formattedDate = task.due_date.split('T')[0];
+        setIsChecklistInputOpen(false);
+        setEditingTask(latestTask);
+        setEditingTaskTitle(latestTask.title);
+        setEditingTaskDescription(latestTask.description || "");
+        setEditingTaskAssignee(latestTask.assignee || "");
+        setEditingTaskPriority(latestTask.priority || "medium");
+        setNewChecklistItemText("");
+        if (latestTask.due_date) {
+            const formattedDate = latestTask.due_date.split('T')[0];
             setEditingTaskDueDate(formattedDate);
         } else {
             setEditingTaskDueDate("");
@@ -756,7 +962,7 @@ export default function BoardPage() {
         );
 
         // 2. Find target column
-        let targetColumn = columns.find((col) =>
+        const targetColumn = columns.find((col) =>
             isOverAColumn
                 ? String(col.id) === cleanOverId
                 : col.tasks.some((task) => String(task.id) === cleanOverId)
@@ -1111,7 +1317,16 @@ export default function BoardPage() {
                         </div>
 
                         {/* Add task dialog */}
-                        <Dialog open={isAddingTask} onOpenChange={setIsAddingTask}>
+                        <Dialog
+                            open={isAddingTask}
+                            onOpenChange={(nextOpen) => {
+                                setIsAddingTask(nextOpen);
+                                if (!nextOpen) {
+                                    setIsChecklistInputOpen(false);
+                                    setNewTaskChecklistInput("");
+                                }
+                            }}
+                        >
                             <DialogTrigger
                                 className={buttonVariants({
                                     className: "w-full sm:w-auto"
@@ -1149,6 +1364,70 @@ export default function BoardPage() {
                                             placeholder="Enter task description"
                                             rows={3}
                                         />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Checklist</Label>
+                                        <div className="space-y-2 p-0">
+                                            {newTaskChecklistItems.map((item, index) => (
+                                                <div key={`${item}-${index}`} className="flex items-center gap-2 text-sm text-gray-700">
+                                                    <span className="h-2 w-2 rounded-full bg-blue-500" />
+                                                    <span>{item}</span>
+                                                </div>
+                                            ))}
+                                            {!isChecklistInputOpen ? (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    className="justify-start px-3 text-left text-sm w-auto"
+                                                    onClick={() => setIsChecklistInputOpen(true)}
+                                                >
+                                                    Add an item
+                                                </Button>
+                                            ) : (
+                                                <div className="space-y-2">
+                                                    <Input
+                                                        value={newTaskChecklistInput}
+                                                        onChange={(event) => setNewTaskChecklistInput(event.target.value)}
+                                                        onKeyDown={(event) => {
+                                                            if (event.key === "Enter") {
+                                                                event.preventDefault();
+                                                                event.stopPropagation();
+                                                                const trimmed = newTaskChecklistInput.trim();
+                                                                if (!trimmed) return;
+                                                                addChecklistItemToTaskDraft();
+                                                                setIsChecklistInputOpen(false);
+                                                            }
+                                                        }}
+                                                        placeholder="Add checklist item"
+                                                        className="h-9 w-full"
+                                                        autoFocus
+                                                    />
+                                                    <div className="flex items-center justify-start gap-2">
+                                                        <Button
+                                                            type="button"
+                                                            className="h-9 w-auto"
+                                                            onClick={() => {
+                                                                addChecklistItemToTaskDraft();
+                                                                setIsChecklistInputOpen(false);
+                                                            }}
+                                                        >
+                                                            Add
+                                                        </Button>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            className="h-9 w-auto"
+                                                            onClick={() => {
+                                                                setNewTaskChecklistInput("");
+                                                                setIsChecklistInputOpen(false);
+                                                            }}
+                                                        >
+                                                            Cancel
+                                                        </Button>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                     <div className="space-y-2">
                                         <Label>Assignee</Label>
@@ -1207,6 +1486,12 @@ export default function BoardPage() {
                                     onCreateTask={handleCreateTask}
                                     onEditColumn={handleEditColumn}
                                     onEditTask={handleEditTask}
+                                    newTaskChecklistItems={newTaskChecklistItems}
+                                    newTaskChecklistInput={newTaskChecklistInput}
+                                    setNewTaskChecklistInput={setNewTaskChecklistInput}
+                                    addChecklistItemToTaskDraft={addChecklistItemToTaskDraft}
+                                    isChecklistInputOpen={isChecklistInputOpen}
+                                    setIsChecklistInputOpen={setIsChecklistInputOpen}
                                 >
                                     <SortableContext
                                         id={`column-${column.id}`}
@@ -1351,6 +1636,138 @@ export default function BoardPage() {
                                 placeholder="Enter task description"
                                 rows={3}
                             />
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Checklist</Label>
+                            {editingTask && (editingTask.checklist ?? []).length > 0 && (() => {
+                                const checklistTotal = editingTask.checklist?.length ?? 0;
+                                const checkedChecklistCount = editingTask.checklist?.filter((item) => Boolean(item.is_completed)).length ?? 0;
+                                const checklistProgress = checklistTotal > 0 ? (checkedChecklistCount / checklistTotal) * 100 : 0;
+                                const percentageLabel = `${Math.round(checklistProgress)}%`;
+
+                                return (
+                                    <div className="space-y-1 text-sm text-gray-700">
+                                        <div className="text-right font-medium text-gray-600">{percentageLabel}</div>
+                                        <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
+                                            <div
+                                                className="h-full rounded-full bg-blue-600 transition-all duration-200"
+                                                style={{ width: `${checklistProgress}%` }}
+                                            />
+                                        </div>
+                                    </div>
+                                );
+                            })()}
+                            <div className="space-y-2 p-0">
+                                {(editingTask?.checklist ?? []).map((item) => {
+                                    const isEditingThisItem = editingChecklistItemId === item.id;
+
+                                    return (
+                                        <div key={item.id} className="flex items-center gap-2 text-sm text-gray-700">
+                                            <input
+                                                type="checkbox"
+                                                checked={Boolean(item.is_completed)}
+                                                onChange={(event) => {
+                                                    if (!editingTask) return;
+                                                    void handleToggleChecklistItem(editingTask.id, item.id, event.target.checked);
+                                                }}
+                                                className="h-4 w-4 rounded accent-blue-600"
+                                            />
+                                            {isEditingThisItem ? (
+                                                <input
+                                                    autoFocus
+                                                    value={editingChecklistItemText}
+                                                    onChange={(event) => setEditingChecklistItemText(event.target.value)}
+                                                    onBlur={() => {
+                                                        if (!editingTask) return;
+                                                        void handleEditChecklistItem(editingTask.id, item.id, editingChecklistItemText);
+                                                    }}
+                                                    onKeyDown={(event) => {
+                                                        if (event.key === "Enter" && editingTask) {
+                                                            event.preventDefault();
+                                                            event.stopPropagation();
+                                                            void handleEditChecklistItem(editingTask.id, item.id, editingChecklistItemText);
+                                                        }
+                                                        if (event.key === "Escape") {
+                                                            event.preventDefault();
+                                                            event.stopPropagation();
+                                                            setEditingChecklistItemId(null);
+                                                            setEditingChecklistItemText("");
+                                                        }
+                                                    }}
+                                                    className="flex-1 rounded border border-gray-300 px-2 py-1 text-sm"
+                                                />
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setEditingChecklistItemId(item.id);
+                                                        setEditingChecklistItemText(item.title);
+                                                    }}
+                                                    className={item.is_completed ? "line-through text-gray-400 text-left" : "text-left"}
+                                                >
+                                                    {item.title}
+                                                </button>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                                {!isChecklistInputOpen ? (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="justify-start px-3 text-left text-sm w-auto"
+                                        onClick={() => setIsChecklistInputOpen(true)}
+                                    >
+                                        Add an item
+                                    </Button>
+                                ) : (
+                                    <div className="space-y-2">
+                                        <Input
+                                            ref={addChecklistInputRef}
+                                            value={newChecklistItemText}
+                                            onChange={(event) => setNewChecklistItemText(event.target.value)}
+                                            onKeyDown={(event) => {
+                                                if (event.key === "Enter") {
+                                                    event.preventDefault();
+                                                    event.stopPropagation();
+                                                    if (!editingTask || !newChecklistItemText.trim()) return;
+                                                    void handleAddChecklistItem(editingTask.id, newChecklistItemText.trim());
+                                                    setNewChecklistItemText("");
+                                                    setIsChecklistInputOpen(false);
+                                                }
+                                            }}
+                                            placeholder="Add checklist item"
+                                            className="h-9 w-full"
+                                            autoFocus
+                                        />
+                                        <div className="flex items-center justify-start gap-2">
+                                            <Button
+                                                type="button"
+                                                className="h-9 w-auto"
+                                                onClick={async () => {
+                                                    if (!editingTask || !newChecklistItemText.trim()) return;
+                                                    await handleAddChecklistItem(editingTask.id, newChecklistItemText.trim());
+                                                    setNewChecklistItemText("");
+                                                    setIsChecklistInputOpen(false);
+                                                }}
+                                            >
+                                                Add
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                className="h-9 w-auto"
+                                                onClick={() => {
+                                                    setNewChecklistItemText("");
+                                                    setIsChecklistInputOpen(false);
+                                                }}
+                                            >
+                                                Cancel
+                                            </Button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                         </div>
                         <div className="space-y-2">
                             <Label>Assignee</Label>

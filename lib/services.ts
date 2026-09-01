@@ -1,4 +1,4 @@
-import { Board, Column, Task } from "./supabase/models";
+import { Board, ChecklistItem, Column, Task } from "./supabase/models";
 import { SupabaseClient } from "@supabase/supabase-js";
 
 export const boardService = {
@@ -133,23 +133,35 @@ export const columnService = {
 };
 
 export const taskService = {
+    
     async getTasksByBoard(supabase : SupabaseClient, boardId: string): Promise<Task[]> {
         const { data, error} = await supabase
             .from("tasks")
             .select(
                 `
                 *,
-                columns!inner(board_id)
+                columns!inner(board_id),
+                checklist: checklist_items (
+                    id,
+                    task_id,
+                    title,
+                    is_completed,
+                    sort_order,
+                    created_at
+                )
                 `
             )
             .eq("columns.board_id", boardId)
-            .order("sort_order", {ascending: true});
+            // 1. Sort the tasks themselves by their column position layout
+            .order("sort_order", { ascending: true })
+            // 2. 🚨 CRUCIAL FIX: Ensure checklist items are delivered in chronological sort order
+            .order("sort_order", { foreignTable: "checklist_items", ascending: true });
 
         if (error) throw error;
 
         return data || [];
     },
-
+    
     async createTask(
         supabase : SupabaseClient,
         task: Omit<Task, "id" | "created_at" | "updated_at">
@@ -296,4 +308,36 @@ export const boardDataService = {
     },
 };
 
+export const checklistService = {
+    async addChecklistItem(supabase: SupabaseClient, taskId: string, title: string, sortOrder: number): Promise<ChecklistItem> {
+        const { data, error } = await supabase
+            .from("checklist_items")
+            .insert({ task_id: Number(taskId), title, sort_order: sortOrder })
+            .select()
+            .single();
 
+        if (error) throw error;
+        return data;
+    },
+
+    async updateChecklistItem(supabase: SupabaseClient, itemId: string, updates: Partial<ChecklistItem>): Promise<ChecklistItem> {
+        const { data, error } = await supabase
+            .from("checklist_items")
+            .update(updates)
+            .eq("id", Number(itemId))
+            .select()
+            .single();
+
+        if (error) throw error;
+        return data;
+    },
+
+    async deleteChecklistItem(supabase: SupabaseClient, itemId: string): Promise<void> {
+        const { error } = await supabase
+            .from("checklist_items")
+            .delete()
+            .eq("id", Number(itemId));
+
+        if (error) throw error;
+    }
+};

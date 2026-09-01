@@ -32,4 +32,14 @@ export interface Task {
     sort_order: number;
     created_at: string;
     // updated_at: string;
+    checklist?: ChecklistItem[];
+}
+
+export interface ChecklistItem {
+    id: string;
+    task_id: string;
+    title: string;
+    is_completed: boolean;
+    sort_order: number;
+    created_at: string;
 }
