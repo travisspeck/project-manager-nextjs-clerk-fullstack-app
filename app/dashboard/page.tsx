@@ -259,15 +259,28 @@ export default function DashboardPage() {
 
                     {/* Search Bar */}
                     <div className="relative mb-4 sm:mb-6">
-                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                        <Input 
-                            id="search" 
-                            placeholder="Search boards..." 
-                            className="pl-10"
-                            onChange={(e) => 
-                                setFilters((prev) => ({...prev, search: e.target.value}))
-                            }
-                        />
+                        <Search className="absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                        <div className="relative">
+                            <Input
+                                id="search"
+                                placeholder="Search boards..."
+                                className="w-full pl-10 pr-10"
+                                value={filters.search}
+                                onChange={(e) =>
+                                    setFilters((prev) => ({ ...prev, search: e.target.value }))
+                                }
+                            />
+                            {filters.search && (
+                                <button
+                                    type="button"
+                                    onClick={() => setFilters((prev) => ({ ...prev, search: "" }))}
+                                    className="absolute right-2 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-gray-200 text-gray-600 transition hover:bg-gray-300"
+                                    aria-label="Clear search"
+                                >
+                                    <span className="text-base leading-none">×</span>
+                                </button>
+                            )}
+                        </div>
                     </div>
 
                     {/* Boards Grid/List */}
@@ -382,13 +395,32 @@ export default function DashboardPage() {
                     <div className="space-y-4">
                         <div className="space-y-2">
                             <Label>Search</Label>
-                            <Input 
-                                id="search" 
-                                placeholder="Search board titles..."
-                                onChange={(e) =>
-                                    setFilters((prev) => ({ ...prev, search: e.target.value }))
-                                }
-                            />
+                            <div className="relative">
+                                <Input 
+                                    id="search" 
+                                    placeholder="Search board titles..."
+                                    value={filters.search}
+                                    className="pr-10"
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            setIsFilterOpen(false);
+                                        }
+                                    }}
+                                    onChange={(e) =>
+                                        setFilters((prev) => ({ ...prev, search: e.target.value }))
+                                    }
+                                />
+                                {filters.search && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setFilters((prev) => ({ ...prev, search: "" }))}
+                                        className="absolute right-2 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-gray-200 text-gray-600 transition hover:bg-gray-300"
+                                        aria-label="Clear search"
+                                    >
+                                        <span className="text-base leading-none">×</span>
+                                    </button>
+                                )}
+                            </div>
                         </div>
                         <div className="space-y-2">
                             <Label>Date Range</Label>
